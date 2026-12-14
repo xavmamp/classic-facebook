@@ -19,7 +19,22 @@
         navigation: 'div[role="navigation"]',
         main: 'div[role="main"]',
         article: 'div[role="article"]',
+        complementary: '[role="complementary"]',
+        dialog: '[role="dialog"]',
+        photoLink: 'a[href*="/photo"]:has(img)',
+        photoWrapper: ':has(> a[href*="/photo"] img)',
+        photoImage: 'img',
+        // Story photos use a story link and nested HTML-image clipping wrappers.
+        storyPhotoLink: 'a[href*="/stories/"]:has(img)',
+        storyPhotoWrapper: 'div:has(img)',
+        // Comment permalinks distinguish leaf comment articles from post wrappers.
+        commentArticle: 'article[aria-label]:has(a[href*="comment_id="]):not(:has(article))',
+        commentForm: 'form[role="presentation"]:has([role="textbox"][contenteditable="true"])',
+        commentEditor: '[role="textbox"][contenteditable="true"]',
+        excludedOverlayDescendants: 'dialog *, [role="dialog"] *, [aria-modal="true"] *, [role="complementary"] *',
         heading: 'h1',
+        searchInput: 'input[type="search"]',
+        searchLabel: 'label:has(input[type="search"])',
         // Links used as a "template" to clone for the left-rail Pokes entry.
         navTemplateLinks: [
             'a[href*="/friends"]',
@@ -59,23 +74,124 @@
       --cf-border-strong: #bdc7d8;
       --cf-text: #1c1e21;
       --cf-link: #3b5998;
+      --cf-search-border: #29487d;
+      --cf-photo-radius: 0px;
+      --cf-comment-bg: #f0f2f5;
+      --cf-comment-divider: #d8dfe8;
       --cf-font: "lucida grande", tahoma, verdana, arial, sans-serif;
     }
 
     html[data-cf-on] body { background: var(--cf-bg) !important; }
 
-    html[data-cf-on] span, html[data-cf-on] a, html[data-cf-on] div,
-    html[data-cf-on] h1, html[data-cf-on] h2, html[data-cf-on] h3,
-    html[data-cf-on] p, html[data-cf-on] input, html[data-cf-on] button {
+    html[data-cf-on] ${SELECTORS.main},
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article},
+    html[data-cf-on] ${SELECTORS.complementary},
+    html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}),
+    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchLabel},
+    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchInput} {
       font-family: var(--cf-font) !important;
     }
 
-    /* Classic blue top bar */
+    /* Override Facebook's dark-mode tokens only on the page landmarks. */
+    html[data-cf-on] ${SELECTORS.main},
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article},
+    html[data-cf-on] ${SELECTORS.complementary},
+    html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}) {
+      --web-wash: var(--cf-bg) !important;
+      --primary-text: var(--cf-text) !important;
+      --secondary-text: #606770 !important;
+      --primary-icon: var(--cf-text) !important;
+      --secondary-icon: #606770 !important;
+      --card-background: #fff !important;
+      --surface-background: #fff !important;
+      --comment-background: var(--cf-comment-bg) !important;
+      --input-background: var(--cf-comment-bg) !important;
+      --divider: var(--cf-border) !important;
+      color: var(--primary-text) !important;
+    }
+
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article} {
+      background: var(--card-background) !important;
+      border-radius: 0 !important;
+      box-shadow: inset 0 0 0 1px var(--divider, var(--cf-border));
+    }
+    html[data-cf-on] ${SELECTORS.main},
+    html[data-cf-on] ${SELECTORS.complementary} {
+      background: var(--web-wash) !important;
+    }
+    html[data-cf-on] ${SELECTORS.main},
+    html[data-cf-on] ${SELECTORS.complementary} {
+      --card-corner-radius: 0px !important;
+      --card-small-corner-radius: 0px !important;
+      --input-bar-corner-radius: 0px !important;
+    }
+    html[data-cf-on] ${SELECTORS.main} {
+      --nav-bar-background: #fff !important;
+    }
+    html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}) {
+      background: var(--surface-background) !important;
+    }
+
+    /* Only ordinary HTML photos linked to photo pages; SVG avatar masks stay circular. */
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoWrapper}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoLink}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoLink}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.photoImage}:not(${SELECTORS.excludedOverlayDescendants}) {
+      --media-corner-radius: var(--cf-photo-radius) !important;
+      --media-small-corner-radius: var(--cf-photo-radius) !important;
+      --media-large-corner-radius: var(--cf-photo-radius) !important;
+      --image-corner-radius: var(--cf-photo-radius) !important;
+      border-radius: var(--cf-photo-radius) !important;
+    }
+
+    /* Leave SVG avatar masks alone; only square wrappers containing HTML photos. */
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.storyPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.storyPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.storyPhotoWrapper}:not(${SELECTORS.excludedOverlayDescendants}) {
+      border-radius: var(--cf-photo-radius) !important;
+    }
+
+    /* A leaf article with a comment permalink is a comment, not its parent post. */
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.commentArticle}:not(${SELECTORS.excludedOverlayDescendants}) {
+      --comment-background: var(--cf-comment-bg) !important;
+      background-color: var(--cf-comment-bg) !important;
+      border-radius: 0 !important;
+      box-shadow: inset 0 -1px 0 var(--cf-comment-divider) !important;
+    }
+
+    /* Keep the editable composer intact while removing its rounded surface treatment. */
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.commentForm}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.commentForm}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.commentEditor}:not(${SELECTORS.excludedOverlayDescendants}) {
+      --comment-background: var(--cf-comment-bg) !important;
+      --input-background: var(--cf-comment-bg) !important;
+      background-color: var(--cf-comment-bg) !important;
+      border-radius: 0 !important;
+    }
+
+    /* The navigation child supplies the visible banner height on the home page. */
     html[data-cf-on] ${SELECTORS.banner},
-    html[data-cf-on] ${SELECTORS.banner} > div {
+    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.navigation} {
       background-color: var(--cf-blue) !important;
-      border-bottom: 1px solid var(--cf-blue-dark) !important;
-      box-shadow: none !important;
+      box-shadow: inset 0 -1px 0 var(--cf-blue-dark) !important;
+    }
+
+    /* Target only the semantic search field within the existing banner. */
+    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchLabel} {
+      --primary-text: #1c1e21 !important;
+      --secondary-text: #606770 !important;
+      --primary-icon: #1c1e21 !important;
+      --secondary-icon: #606770 !important;
+      color: #1c1e21 !important;
+      background: #fff !important;
+      border-radius: 0 !important;
+    }
+    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchInput} {
+      color: #1c1e21;
+      background: #fff;
+      border-radius: 0;
+      box-shadow: inset 0 0 0 1px var(--cf-search-border);
+    }
+    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchInput}:focus {
+      outline: 2px solid #8ab4f8;
+      outline-offset: 1px;
     }
 
     /* Injected Poke button (profile header) */
@@ -97,6 +213,10 @@
     }
     ${marked('poke-btn')}:hover { background: linear-gradient(#fff, #e6e6e6); }
     ${marked('poke-btn')}:active { background: #ccc; }
+    ${marked('poke-btn')}:focus-visible {
+      outline: 2px solid var(--cf-link);
+      outline-offset: 2px;
+    }
   `;
 
     function injectStyle() {
