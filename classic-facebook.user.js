@@ -21,16 +21,33 @@
         article: 'div[role="article"]',
         complementary: '[role="complementary"]',
         dialog: '[role="dialog"]',
-        photoLink: 'a[href*="/photo"]:has(img)',
-        photoWrapper: ':has(> a[href*="/photo"] img)',
+        photoLink: ':is(a[href*="/photo"], a[href*="fbid="]):has(img)',
+        photoWrapper: ':is(:has(> a[href*="/photo"] img), :has(> div > a[href*="/photo"] img), :has(> a[href*="fbid="] img), :has(> div > a[href*="fbid="] img))',
         photoImage: 'img',
-        // Profile Friends card: contains a heading and /friends link, excluding page wrappers and Photos.
-        friendsCard: 'div:has(h2, h3):has(a[href*="/friends"]):not(:has([role="article"], [role="tablist"], h1, a[href*="/photo"]))',
+        // Non-icon photo/video elements inside post attachments (excludes 16/18px reaction emojis).
+        articleMediaContainer: 'div:has(img:not([height="16"]):not([height="18"]):not([width="16"]):not([width="18"]), video):not(:has([role="article"], h2, h3, h4, form, [role="textbox"]))',
+        articleMediaLink: 'a:has(img:not([height="16"]):not([height="18"]):not([width="16"]):not([width="18"]), video)',
+        articleMediaElement: ':is(img:not([height="16"]):not([height="18"]):not([width="16"]):not([width="18"]), video)',
+        // Profile Friends/Photos cards work on both vanity paths (/friends) and profile.php?id=... (sk=friends).
+        friendsCard: 'div:has(:is(a[href*="/friends"], a[href*="sk=friends"])):not(:has([role="article"], [role="tablist"], h1, a[href*="/photo"], a[href*="sk=photos"]))',
+        photosCard: 'div:has(:is(a[href*="/photos"], a[href*="sk=photos"])):not(:has([role="article"], [role="tablist"], h1, a[href*="/friends"], a[href*="sk=friends"]))',
         friendsPhotoLink: 'a:has(img)',
-        friendsPhotoWrapper: ':is(:has(> a:has(img)), :has(> div > a:has(img)))',
+        // Avoid nested :has() here so browsers accept the selector.
+        friendsPhotoWrapper: ':is(:has(> a img), :has(> div > a img))',
+        // Reels carousel cards use /reel/ links wrapping img or video elements.
+        reelLink: 'a[href*="/reel"]:has(img, video)',
+        reelWrapper: ':is(:has(> a[href*="/reel"] img), :has(> a[href*="/reel"] video), :has(> div > a[href*="/reel"] img), :has(> div > a[href*="/reel"] video))',
         // Story photos use a story link and nested HTML-image clipping wrappers.
         storyPhotoLink: 'a[href*="/stories/"]:has(img)',
         storyPhotoWrapper: 'div:has(img)',
+        // Profile cover photo: Level 2 holds the ambient dark backdrop + Level 1 (max-width: 1250px) + Level 0 (inner frame).
+        coverPhotoImg: 'img[data-imgperflogname="profileCoverPhoto"]',
+        coverBackdropSection: 'div:has(> div > div > a img[data-imgperflogname="profileCoverPhoto"])',
+        coverCenteredContainer: 'div:has(> div > a img[data-imgperflogname="profileCoverPhoto"])',
+        coverInnerFrame: 'div:has(> a img[data-imgperflogname="profileCoverPhoto"])',
+        // Labeled buttons and icon-less composer triggers outside feed articles.
+        labeledButton: ':is(div[role="button"], a[role="button"]):has(span):not(:has(img, a))',
+        composerTrigger: 'div[role="button"]:has(span):not(:has(img, svg, i, a))',
         // Post/comment modals contain comment permalinks or article content; avoid generic modals/chat.
         postDialog: '[role="dialog"]:has(a[href*="comment_id="], [role="article"])',
         // Facebook renders comments as div[role="article"][aria-label] containing a comment_id link.
@@ -107,17 +124,34 @@
     html[data-cf-on] ${SELECTORS.complementary},
     html[data-cf-on] ${SELECTORS.postDialog},
     html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}) {
+      --wash: var(--cf-bg) !important;
       --web-wash: var(--cf-bg) !important;
       --primary-text: var(--cf-text) !important;
       --secondary-text: #606770 !important;
       --placeholder-text: #606770 !important;
       --primary-icon: var(--cf-text) !important;
       --secondary-icon: #606770 !important;
+      --blue-link: var(--cf-link) !important;
+      --accent: var(--cf-link) !important;
       --card-background: #fff !important;
+      --card-background-flat: #fff !important;
       --surface-background: #fff !important;
+      --popover-background: #fff !important;
       --comment-background: var(--cf-comment-bg) !important;
-      --input-background: var(--cf-comment-bg) !important;
+      --input-background: #fff !important;
       --divider: var(--cf-border) !important;
+      --primary-button-background: #5b74a8 !important;
+      --primary-button-text: #fff !important;
+      --secondary-button-background: #f5f6f7 !important;
+      --secondary-button-background-floating: #f5f6f7 !important;
+      --secondary-button-text: #333 !important;
+      --primary-deemphasized-button-background: #edeff4 !important;
+      --primary-deemphasized-button-text: var(--cf-link) !important;
+      --hover-overlay: rgba(59, 89, 152, 0.08) !important;
+      --press-overlay: rgba(59, 89, 152, 0.14) !important;
+      --shadow-1: none !important;
+      --shadow-2: none !important;
+      --button-corner-radius: 2px !important;
       color: var(--primary-text) !important;
     }
 
@@ -133,7 +167,7 @@
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article} {
       background: var(--card-background) !important;
       border-radius: 0 !important;
-      box-shadow: inset 0 0 0 1px var(--divider, var(--cf-border));
+      box-shadow: inset 0 0 0 1px var(--cf-border-strong);
     }
     html[data-cf-on] ${SELECTORS.main},
     html[data-cf-on] ${SELECTORS.complementary} {
@@ -144,6 +178,10 @@
       --card-corner-radius: 0px !important;
       --card-small-corner-radius: 0px !important;
       --input-bar-corner-radius: 0px !important;
+      --media-corner-radius: var(--cf-photo-radius) !important;
+      --media-small-corner-radius: var(--cf-photo-radius) !important;
+      --media-large-corner-radius: var(--cf-photo-radius) !important;
+      --image-corner-radius: var(--cf-photo-radius) !important;
     }
     html[data-cf-on] ${SELECTORS.main} {
       --nav-bar-background: #fff !important;
@@ -151,11 +189,30 @@
     html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}) {
       background: var(--surface-background) !important;
     }
+    html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}) :is(a, [role="button"]) {
+      border-radius: 0 !important;
+    }
 
-    /* Only ordinary HTML photos linked to photo pages; SVG avatar masks stay circular. */
+    /* Classic square buttons and sharp white composer boxes ("What's on your mind?"). */
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.labeledButton}:not(${SELECTORS.excludedOverlayDescendants}) {
+      border-radius: 2px !important;
+      font-family: var(--cf-font) !important;
+    }
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.composerTrigger}:not(${SELECTORS.article} *):not(${SELECTORS.excludedOverlayDescendants}) {
+      background-color: #fff !important;
+      color: #606770 !important;
+      border-radius: 0 !important;
+      box-shadow: inset 0 0 0 1px var(--cf-border-strong) !important;
+    }
+
+    /* Only ordinary HTML photos/videos in posts, Friends, and Photos; SVG avatar masks stay circular. */
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoWrapper}:not(${SELECTORS.excludedOverlayDescendants}),
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoLink}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoLink}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.photoImage}:not(${SELECTORS.excludedOverlayDescendants}) {
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoLink}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoLink}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.photoImage}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article} ${SELECTORS.articleMediaContainer}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article} ${SELECTORS.articleMediaLink}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article} ${SELECTORS.articleMediaElement}:not(${SELECTORS.excludedOverlayDescendants}) {
       --media-corner-radius: var(--cf-photo-radius) !important;
       --media-small-corner-radius: var(--cf-photo-radius) !important;
       --media-large-corner-radius: var(--cf-photo-radius) !important;
@@ -163,11 +220,15 @@
       border-radius: var(--cf-photo-radius) !important;
     }
 
-    /* Friends grid tiles link to profile URLs rather than /photo, so square them explicitly. */
+    /* Profile Friends & Photos cards (covers both vanity URLs and profile.php?id=...). */
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img):not(:has(a[href*="/friends"], a[href*="sk=friends"])),
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoWrapper},
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink},
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink} div:has(img),
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink} ${SELECTORS.photoImage},
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photosCard}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img):not(:has(a[href*="/photos"], a[href*="sk=photos"])),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photosCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink},
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photosCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink} ${SELECTORS.photoImage},
     html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoWrapper}:not(${SELECTORS.excludedOverlayDescendants}),
     html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}),
     html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img),
@@ -179,9 +240,48 @@
       border-radius: var(--cf-photo-radius) !important;
     }
 
+    /* Classic profile cover: white side wings, feed-aligned 16px inset, and classic 1px vertical borders. */
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverBackdropSection},
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverBackdropSection} > div:not(:has(${SELECTORS.coverPhotoImg})) {
+      background: #fff !important;
+      background-image: none !important;
+    }
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverBackdropSection} > div:not(:has(${SELECTORS.coverPhotoImg})) * {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverCenteredContainer} {
+      box-sizing: border-box !important;
+      padding-left: 16px !important;
+      padding-right: 16px !important;
+      background: #fff !important;
+    }
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverInnerFrame} {
+      box-sizing: border-box !important;
+      border-left: 1px solid var(--cf-border-strong) !important;
+      border-right: 1px solid var(--cf-border-strong) !important;
+      border-radius: 0 !important;
+    }
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverInnerFrame} a,
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverPhotoImg} {
+      border-radius: 0 !important;
+    }
     /* Leave SVG avatar masks alone; only square wrappers containing HTML photos. */
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.storyPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}),
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.storyPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.storyPhotoWrapper}:not(${SELECTORS.excludedOverlayDescendants}) {
+      border-radius: var(--cf-photo-radius) !important;
+    }
+
+    /* Square Reel carousel cards and their media wrappers in the feed and profiles. */
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.reelWrapper}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.reelLink}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.reelLink}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img, video),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.reelLink}:not(${SELECTORS.excludedOverlayDescendants}) :is(img, video) {
+      --media-corner-radius: var(--cf-photo-radius) !important;
+      --media-small-corner-radius: var(--cf-photo-radius) !important;
+      --media-large-corner-radius: var(--cf-photo-radius) !important;
+      --image-corner-radius: var(--cf-photo-radius) !important;
       border-radius: var(--cf-photo-radius) !important;
     }
 
