@@ -24,12 +24,19 @@
         photoLink: 'a[href*="/photo"]:has(img)',
         photoWrapper: ':has(> a[href*="/photo"] img)',
         photoImage: 'img',
+        // Profile Friends card: contains a heading and /friends link, excluding page wrappers and Photos.
+        friendsCard: 'div:has(h2, h3):has(a[href*="/friends"]):not(:has([role="article"], [role="tablist"], h1, a[href*="/photo"]))',
+        friendsPhotoLink: 'a:has(img)',
+        friendsPhotoWrapper: ':is(:has(> a:has(img)), :has(> div > a:has(img)))',
         // Story photos use a story link and nested HTML-image clipping wrappers.
         storyPhotoLink: 'a[href*="/stories/"]:has(img)',
         storyPhotoWrapper: 'div:has(img)',
-        // Comment permalinks distinguish leaf comment articles from post wrappers.
-        commentArticle: 'article[aria-label]:has(a[href*="comment_id="]):not(:has(article))',
-        commentForm: 'form[role="presentation"]:has([role="textbox"][contenteditable="true"])',
+        // Post/comment modals contain comment permalinks or article content; avoid generic modals/chat.
+        postDialog: '[role="dialog"]:has(a[href*="comment_id="], [role="article"])',
+        // Facebook renders comments as div[role="article"][aria-label] containing a comment_id link.
+        commentArticle: ':is(div[role="article"], article)[aria-label]:has(a[href*="comment_id="]):not(:has([role="article"], article))',
+        commentBubble: 'div:has([dir="auto"])',
+        commentForm: 'form:has([role="textbox"][contenteditable="true"])',
         commentEditor: '[role="textbox"][contenteditable="true"]',
         excludedOverlayDescendants: 'dialog *, [role="dialog"] *, [aria-modal="true"] *, [role="complementary"] *',
         heading: 'h1',
@@ -86,20 +93,24 @@
     html[data-cf-on] ${SELECTORS.main},
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article},
     html[data-cf-on] ${SELECTORS.complementary},
+    html[data-cf-on] ${SELECTORS.postDialog},
     html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}),
     html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchLabel},
     html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchInput} {
+      --font-family-default: var(--cf-font) !important;
       font-family: var(--cf-font) !important;
     }
 
-    /* Override Facebook's dark-mode tokens only on the page landmarks. */
+    /* Override Facebook's dark-mode tokens on page landmarks and post/comment dialogs. */
     html[data-cf-on] ${SELECTORS.main},
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article},
     html[data-cf-on] ${SELECTORS.complementary},
+    html[data-cf-on] ${SELECTORS.postDialog},
     html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}) {
       --web-wash: var(--cf-bg) !important;
       --primary-text: var(--cf-text) !important;
       --secondary-text: #606770 !important;
+      --placeholder-text: #606770 !important;
       --primary-icon: var(--cf-text) !important;
       --secondary-icon: #606770 !important;
       --card-background: #fff !important;
@@ -108,6 +119,15 @@
       --input-background: var(--cf-comment-bg) !important;
       --divider: var(--cf-border) !important;
       color: var(--primary-text) !important;
+    }
+
+    html[data-cf-on] ${SELECTORS.postDialog} {
+      --card-corner-radius: 0px !important;
+      --card-small-corner-radius: 0px !important;
+      --input-bar-corner-radius: 0px !important;
+      background-color: var(--card-background) !important;
+      border-radius: 0 !important;
+      box-shadow: inset 0 0 0 1px var(--cf-border) !important;
     }
 
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article} {
@@ -143,25 +163,56 @@
       border-radius: var(--cf-photo-radius) !important;
     }
 
+    /* Friends grid tiles link to profile URLs rather than /photo, so square them explicitly. */
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoWrapper},
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink},
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink} div:has(img),
+    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink} ${SELECTORS.photoImage},
+    html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoWrapper}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}),
+    html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img),
+    html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.photoImage}:not(${SELECTORS.excludedOverlayDescendants}) {
+      --media-corner-radius: var(--cf-photo-radius) !important;
+      --media-small-corner-radius: var(--cf-photo-radius) !important;
+      --media-large-corner-radius: var(--cf-photo-radius) !important;
+      --image-corner-radius: var(--cf-photo-radius) !important;
+      border-radius: var(--cf-photo-radius) !important;
+    }
+
     /* Leave SVG avatar masks alone; only square wrappers containing HTML photos. */
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.storyPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}),
     html[data-cf-on] ${SELECTORS.main} ${SELECTORS.storyPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.storyPhotoWrapper}:not(${SELECTORS.excludedOverlayDescendants}) {
       border-radius: var(--cf-photo-radius) !important;
     }
 
-    /* A leaf article with a comment permalink is a comment, not its parent post. */
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.commentArticle}:not(${SELECTORS.excludedOverlayDescendants}) {
+    /* Style comment rows and bubbles across feed posts, post dialogs, and photo sidebars. */
+    html[data-cf-on] :is(${SELECTORS.main}, ${SELECTORS.complementary}, ${SELECTORS.postDialog}) ${SELECTORS.commentArticle} {
+      --primary-text: var(--cf-text) !important;
+      --secondary-text: #606770 !important;
       --comment-background: var(--cf-comment-bg) !important;
+      font-family: var(--cf-font) !important;
+      color: var(--cf-text) !important;
       background-color: var(--cf-comment-bg) !important;
       border-radius: 0 !important;
       box-shadow: inset 0 -1px 0 var(--cf-comment-divider) !important;
     }
+    html[data-cf-on] :is(${SELECTORS.main}, ${SELECTORS.complementary}, ${SELECTORS.postDialog}) ${SELECTORS.commentArticle} ${SELECTORS.commentBubble} {
+      --comment-background: var(--cf-comment-bg) !important;
+      font-family: var(--cf-font) !important;
+      border-radius: 0 !important;
+    }
 
-    /* Keep the editable composer intact while removing its rounded surface treatment. */
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.commentForm}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.commentForm}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.commentEditor}:not(${SELECTORS.excludedOverlayDescendants}) {
+    /* Keep the editable composer intact while applying classic square light-mode styling. */
+    html[data-cf-on] :is(${SELECTORS.main}, ${SELECTORS.complementary}, ${SELECTORS.postDialog}) ${SELECTORS.commentForm},
+    html[data-cf-on] :is(${SELECTORS.main}, ${SELECTORS.complementary}, ${SELECTORS.postDialog}) ${SELECTORS.commentForm} div:has(${SELECTORS.commentEditor}),
+    html[data-cf-on] :is(${SELECTORS.main}, ${SELECTORS.complementary}, ${SELECTORS.postDialog}) ${SELECTORS.commentForm} ${SELECTORS.commentEditor} {
+      --primary-text: var(--cf-text) !important;
+      --secondary-text: #606770 !important;
+      --placeholder-text: #606770 !important;
       --comment-background: var(--cf-comment-bg) !important;
       --input-background: var(--cf-comment-bg) !important;
+      font-family: var(--cf-font) !important;
+      color: var(--cf-text) !important;
       background-color: var(--cf-comment-bg) !important;
       border-radius: 0 !important;
     }
