@@ -2,7 +2,7 @@
 
 ![Classic Facebook (2010) inspiration](assets/classic-facebook-2010.jpg)
 
-A single-file userscript (`classic-facebook.user.js`) for `https://www.facebook.com/*` that restores a 2010-era Facebook look and adds quick access to Pokes—without rearranging Facebook's global layout, hiding controls, or adding external dependencies.
+A single-file userscript (`classic-facebook.user.js`) for `https://www.facebook.com/*` that restores a 2010-era Facebook look and adds quick access to Pokes without rearranging Facebook's global layout, hiding controls, or adding external dependencies.
 
 ## Features
 
