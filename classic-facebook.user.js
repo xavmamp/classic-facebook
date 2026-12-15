@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Good Old Facebook (2010)
 // @namespace    https://github.com/xavmamp/classic-facebook
-// @version      0.4.0
+// @version      0.5.0-alpha.3.1
 // @description  Recreate the classic 2010 Facebook experience.
 // @author       Xavier Mampouya
 // @match        https://www.facebook.com/*
@@ -15,66 +15,33 @@
 (() => {
     'use strict';
 
-    // ========================================
-    // 1. CONFIGURATION
-    // ========================================
-
     const root = document.documentElement;
     const owned = new Set();
+    const buttons = 'button,[role="button"]';
+    const dialogs = '[role="dialog"],[aria-modal="true"]';
+    const comments = '[aria-label^="Comment on " i]';
+    const shares = '[aria-label^="Share " i]';
 
     let enabled = true;
-    let timer = null;
+    let timer;
     let lastURL = location.href;
     let profile = { name: '', photo: '' };
 
-    const buttonSelector = 'button, [role="button"]';
-
-    const selectors = {
-        main: '[role="main"]',
-        feed: '[role="feed"]',
-        banner: '[role="banner"]',
-
-        sidebar:
-            '[role="navigation"][aria-label^="Shortcut" i]',
-
-        composer:
-            '[role="region"][aria-label^="Create" i]',
-
-        dialog:
-            '[role="dialog"], [aria-modal="true"]',
-
-        comment:
-            '[role="button"][aria-label^="Comment on " i], ' +
-            'button[aria-label^="Comment on " i]',
-
-        share:
-            '[role="button"][aria-label^="Share " i], ' +
-            'button[aria-label^="Share " i]'
-    };
-
-    // ========================================
-    // 2. CLASSIC STYLES
-    // ========================================
-
     const css = `
-
-        /* Persistent classic theme */
-
         html[data-gof-active] {
             color-scheme: light !important;
-
-            --wash: #ffffff !important;
-            --web-wash: #ffffff !important;
-            --card-background: #ffffff !important;
-            --surface-background: #ffffff !important;
-            --popover-background: #ffffff !important;
-            --primary-text: #333333 !important;
-            --secondary-text: #666666 !important;
-            --primary-icon: #333333 !important;
-            --secondary-icon: #666666 !important;
+            --wash: #fff !important;
+            --web-wash: #fff !important;
+            --card-background: #fff !important;
+            --surface-background: #fff !important;
+            --popover-background: #fff !important;
+            --primary-text: #333 !important;
+            --secondary-text: #666 !important;
+            --primary-icon: #333 !important;
+            --secondary-icon: #666 !important;
             --divider: #d8dfea !important;
             --comment-background: #eceff5 !important;
-            --input-background: #ffffff !important;
+            --input-background: #fff !important;
             --blue-link: #3b5998 !important;
             --card-corner-radius: 0px !important;
             --media-corner-radius: 0px !important;
@@ -82,25 +49,22 @@
         }
 
         html[data-gof-active] body {
-            background: #ffffff !important;
+            background: #fff !important;
         }
 
         html[data-gof-active] [role="main"],
         html[data-gof-active] [data-gof-dialog] {
             font-family: Tahoma, Arial, sans-serif !important;
-            color: #333333 !important;
-
-            --primary-text: #333333 !important;
-            --secondary-text: #666666 !important;
-            --card-background: #ffffff !important;
+            color: #333 !important;
+            --primary-text: #333 !important;
+            --secondary-text: #666 !important;
+            --card-background: #fff !important;
             --comment-background: #eceff5 !important;
             --blue-link: #3b5998 !important;
             --font-family-default: Tahoma, Arial, sans-serif !important;
         }
 
-        /* Homepage layout */
-
-        html[data-gof-home] [data-gof-banner],
+        html[data-gof-active] [data-gof-banner],
         html[data-gof-home] [data-gof-native-rail] {
             visibility: hidden !important;
         }
@@ -117,19 +81,17 @@
             margin-inline: auto !important;
         }
 
-        /* Shared classic components */
-
         #gof-header,
         #gof-left,
         #gof-right,
         #gof-publisher,
-        #gof-feed-heading {
+        #gof-feed-heading,
+        #gof-profile-identity,
+        #gof-profile-tabs {
             box-sizing: border-box;
             font: 11px Tahoma, Arial, sans-serif;
-            color: #333333;
+            color: #333;
         }
-
-        /* Classic navigation */
 
         #gof-header {
             position: fixed;
@@ -152,7 +114,7 @@
         }
 
         #gof-header a {
-            color: #ffffff;
+            color: #fff;
             text-decoration: none;
             font-weight: bold;
             white-space: nowrap;
@@ -184,7 +146,7 @@
 
         #gof-header .gof-notification:hover {
             background: #4b67a1;
-            color: #ffffff;
+            color: #fff;
         }
 
         .gof-notification svg {
@@ -192,8 +154,6 @@
             height: 19px;
             fill: currentColor;
         }
-
-        /* Search */
 
         #gof-header form {
             display: flex;
@@ -210,14 +170,14 @@
             padding: 2px 6px;
             border: 1px solid #29447e;
             border-radius: 0;
-            background: #ffffff;
-            color: #333333;
+            background: #fff;
+            color: #333;
             font: 11px Tahoma, Arial, sans-serif;
         }
 
         #gof-header form button {
             background: #eceff5;
-            color: #333333;
+            color: #333;
             border: 1px solid #29447e;
             border-radius: 0;
             cursor: pointer;
@@ -228,13 +188,11 @@
             flex: 1;
         }
 
-        /* Classic sidebars */
-
         #gof-left,
         #gof-right {
             position: fixed;
             top: 66px;
-            background: #ffffff;
+            background: #fff;
             z-index: 20;
             max-height: calc(100vh - 80px);
             overflow: auto;
@@ -304,8 +262,6 @@
             font-weight: bold;
         }
 
-        /* Personal profile */
-
         .gof-profile {
             display: flex;
             align-items: center;
@@ -331,8 +287,6 @@
             font-weight: bold;
         }
 
-        /* News Feed heading */
-
         #gof-feed-heading {
             display: flex;
             align-items: center;
@@ -340,7 +294,7 @@
             border-bottom: 1px solid #d8dfea;
             padding: 5px 0;
             margin-bottom: 5px;
-            background: #ffffff;
+            background: #fff;
         }
 
         #gof-feed-heading strong {
@@ -352,8 +306,6 @@
             font-weight: bold;
             text-decoration: none;
         }
-
-        /* Classic publisher */
 
         #gof-publisher {
             background: #f2f2f2;
@@ -371,7 +323,7 @@
         }
 
         .gof-publisher-label {
-            color: #666666;
+            color: #666;
             font-weight: bold;
         }
 
@@ -405,8 +357,8 @@
             padding: 8px;
             border: 1px solid #bdc7d8;
             border-radius: 0;
-            background: #ffffff;
-            color: #777777;
+            background: #fff;
+            color: #777;
             text-align: left;
             font: 12px Tahoma, Arial, sans-serif;
             cursor: text;
@@ -423,7 +375,7 @@
             border: 1px solid #29447e;
             border-radius: 0;
             padding: 3px 12px;
-            color: #ffffff;
+            color: #fff;
             font: bold 11px Tahoma, Arial, sans-serif;
             cursor: pointer;
         }
@@ -432,29 +384,27 @@
             background: #3b5998;
         }
 
-        html[data-gof-home] [data-gof-composer] {
+        html[data-gof-active] [data-gof-composer],
+        html[data-gof-profile] [data-gof-native-control] {
             position: absolute !important;
             width: 1px !important;
             height: 1px !important;
+            min-width: 0 !important;
+            min-height: 0 !important;
             overflow: hidden !important;
             opacity: 0 !important;
             pointer-events: none !important;
             clip-path: inset(50%) !important;
         }
 
-        /* ====================================
-           CLASSIC NEWS FEED
-           ==================================== */
-
         html[data-gof-active] [data-gof-post] {
-            background: #ffffff !important;
+            background: #fff !important;
             border-radius: 0 !important;
             box-shadow: none !important;
             border-bottom: 1px solid #d8dfea !important;
             padding-bottom: 6px !important;
             margin-bottom: 6px !important;
-
-            --primary-text: #333333 !important;
+            --primary-text: #333 !important;
             --secondary-text: #808080 !important;
             --blue-link: #3b5998 !important;
             --comment-background: #eceff5 !important;
@@ -469,8 +419,6 @@
             line-height: 1.4 !important;
         }
 
-        /* Classic blue links */
-
         html[data-gof-active] [data-gof-post] a[href],
         html[data-gof-active] [data-gof-post] a[href] span,
         html[data-gof-active] [data-gof-post] a[href] strong,
@@ -482,43 +430,27 @@
             text-decoration: underline !important;
         }
 
-        /* Author names */
-
-        html[data-gof-active]
-        [data-gof-post] [data-gof-post-author],
-
-        html[data-gof-active]
-        [data-gof-post] [data-gof-post-author] * {
+        html[data-gof-active] [data-gof-post-author],
+        html[data-gof-active] [data-gof-post-author] * {
             color: #3b5998 !important;
-            font-family: Tahoma, Arial, sans-serif !important;
-            font-size: 12px !important;
-            font-weight: bold !important;
+            font: bold 12px Tahoma, Arial, sans-serif !important;
         }
 
-        /* Timestamps */
-
-        html[data-gof-active]
-        [data-gof-post] [data-gof-timestamp],
-
-        html[data-gof-active]
-        [data-gof-post] [data-gof-timestamp] * {
+        html[data-gof-active] [data-gof-timestamp],
+        html[data-gof-active] [data-gof-timestamp] * {
             color: #808080 !important;
-            font-family: Tahoma, Arial, sans-serif !important;
-            font-size: 11px !important;
-            font-weight: normal !important;
+            font: 11px Tahoma, Arial, sans-serif !important;
             text-decoration: none !important;
         }
 
-        /* Square avatars and media */
-
         html[data-gof-active] [data-gof-post] img,
         html[data-gof-active] [data-gof-post] video,
-        html[data-gof-active] [data-gof-media] {
+        html[data-gof-active] [data-gof-media],
+        html[data-gof-active] [data-gof-avatar] {
             border-radius: 0 !important;
         }
 
         html[data-gof-active] [data-gof-avatar] {
-            border-radius: 0 !important;
             overflow: hidden !important;
         }
 
@@ -528,37 +460,24 @@
             mask: none !important;
         }
 
-        html[data-gof-active]
-        svg[data-gof-avatar] circle {
+        html[data-gof-active] svg[data-gof-avatar] circle {
             visibility: hidden !important;
         }
 
-        /* ====================================
-           CLASSIC ACTION TOOLBAR
-           ==================================== */
-
         html[data-gof-active] [data-gof-actions] {
-            background: #ffffff !important;
-            border-top: 1px solid #eeeeee !important;
+            background: #fff !important;
+            border-top: 1px solid #eee !important;
             box-shadow: none !important;
         }
-
-        /*
-         * Keep the original Facebook button.
-         * Its native event handlers remain attached.
-         *
-         * The existing icon and count are made
-         * visually transparent, not removed.
-         */
 
         html[data-gof-active] [data-gof-action] {
             position: relative !important;
             display: inline-flex !important;
             align-items: center !important;
             justify-content: center !important;
-            min-height: 26px !important;
+            min-height: 24px !important;
             min-width: 0 !important;
-            padding: 3px 6px !important;
+            padding: 2px 4px !important;
             background: transparent !important;
             border-radius: 0 !important;
             box-shadow: none !important;
@@ -566,13 +485,11 @@
             cursor: pointer !important;
         }
 
-        html[data-gof-active]
-        [data-gof-action] > * {
+        html[data-gof-active] [data-gof-action] > * {
             opacity: 0 !important;
         }
 
-        html[data-gof-active]
-        [data-gof-action]::after {
+        html[data-gof-active] [data-gof-action]::after {
             content: attr(data-gof-action-text);
             position: absolute;
             inset: 0;
@@ -585,21 +502,16 @@
             pointer-events: none;
         }
 
-        html[data-gof-active]
-        [data-gof-action]:hover::after {
+        html[data-gof-active] [data-gof-action]:hover::after {
             text-decoration: underline;
         }
 
-        html[data-gof-active]
-        [data-gof-action]:focus-visible {
+        html[data-gof-active] [data-gof-action]:focus-visible {
             outline: 1px solid #3b5998 !important;
         }
 
-        html[data-gof-active]
-        [data-gof-action="comment"]::before,
-
-        html[data-gof-active]
-        [data-gof-action="share"]::before {
+        html[data-gof-active] [data-gof-action="comment"]::before,
+        html[data-gof-active] [data-gof-action="share"]::before {
             content: "·";
             position: absolute;
             left: 0;
@@ -610,27 +522,22 @@
             pointer-events: none;
         }
 
-        html[data-gof-active]
-        [data-gof-action="like"] {
+        html[data-gof-active] [data-gof-action="like"] {
+            min-width: 34px !important;
+        }
+
+        html[data-gof-active] [data-gof-action="comment"] {
+            min-width: 58px !important;
+        }
+
+        html[data-gof-active] [data-gof-action="share"] {
             min-width: 40px !important;
-        }
-
-        html[data-gof-active]
-        [data-gof-action="comment"] {
-            min-width: 68px !important;
-        }
-
-        html[data-gof-active]
-        [data-gof-action="share"] {
-            min-width: 48px !important;
         }
 
         html[data-gof-active]
         [data-gof-action][data-gof-reacted]::after {
             font-weight: bold !important;
         }
-
-        /* Classic comments */
 
         html[data-gof-active] [data-gof-comment] {
             background: #eceff5 !important;
@@ -643,23 +550,21 @@
             font-family: Tahoma, Arial, sans-serif !important;
         }
 
-        html[data-gof-active]
-        [data-gof-comment] a[href] {
+        html[data-gof-active] [data-gof-comment] a[href],
+        html[data-gof-active] [data-gof-comment] [role="button"] {
             color: #3b5998 !important;
         }
 
         html[data-gof-active] [data-gof-comment-input] {
-            background: #ffffff !important;
+            background: #fff !important;
             border: 1px solid #bdc7d8 !important;
             border-radius: 0 !important;
-            color: #333333 !important;
+            color: #333 !important;
             font: 11px Tahoma, Arial, sans-serif !important;
             min-height: 22px !important;
             padding: 4px !important;
             box-sizing: border-box !important;
         }
-
-        /* Persistent classic dialogs */
 
         html[data-gof-modal] #gof-header,
         html[data-gof-modal] #gof-left,
@@ -668,125 +573,205 @@
             pointer-events: none !important;
         }
 
-        html[data-gof-active] [data-gof-dialog] {
+        html[data-gof-active] [data-gof-dialog],
+        html[data-gof-active] [data-gof-popup] {
             color-scheme: light !important;
-            background-color: #ffffff !important;
-            color: #333333 !important;
+            background-color: #fff !important;
+            color: #333 !important;
             border-radius: 0 !important;
             font-family: Tahoma, Arial, sans-serif !important;
-
-            --card-background: #ffffff !important;
-            --surface-background: #ffffff !important;
-            --popover-background: #ffffff !important;
-            --primary-text: #333333 !important;
-            --secondary-text: #666666 !important;
-            --primary-icon: #333333 !important;
-            --secondary-icon: #666666 !important;
+            --card-background: #fff !important;
+            --surface-background: #fff !important;
+            --popover-background: #fff !important;
+            --primary-text: #333 !important;
+            --secondary-text: #666 !important;
+            --primary-icon: #333 !important;
+            --secondary-icon: #666 !important;
             --divider: #d8dfea !important;
-            --input-background: #ffffff !important;
+            --input-background: #fff !important;
             --comment-background: #eceff5 !important;
             --secondary-button-background: #eceff5 !important;
         }
 
         html[data-gof-active]
         [data-gof-dialog] [contenteditable="true"] {
-            background: #ffffff !important;
-            color: #333333 !important;
+            background: #fff !important;
+            color: #333 !important;
         }
 
-        html[data-gof-active]
-        [data-gof-dialog] [aria-disabled="true"] {
-            --disabled-button-background: #e5e5e5 !important;
-            --disabled-text: #999999 !important;
-        }
-
-        /* ====================================
-           CLASSIC POPUP REFINEMENTS
-           ==================================== */
-
-        html[data-gof-active]
-        [data-gof-popup="share"] {
-            color-scheme: light !important;
-            background: #ffffff !important;
-            color: #333333 !important;
+        html[data-gof-active] [data-gof-popup="share"] {
             border: 1px solid #bdc7d8 !important;
-            border-radius: 0 !important;
             box-shadow: 0 2px 8px #00000033 !important;
-
-            --card-background: #ffffff !important;
-            --surface-background: #ffffff !important;
-            --popover-background: #ffffff !important;
-            --primary-text: #333333 !important;
-            --secondary-text: #666666 !important;
-            --primary-icon: #3b5998 !important;
-            --secondary-icon: #3b5998 !important;
             --hover-overlay: #eceff5 !important;
         }
 
-        html[data-gof-active]
-        [data-gof-popup="share"] span {
-            color: #333333 !important;
-            font-family: Tahoma, Arial, sans-serif !important;
-            font-size: 12px !important;
+        html[data-gof-active] [data-gof-popup="share"] span {
+            color: #333 !important;
+            font: 12px Tahoma, Arial, sans-serif !important;
         }
 
-        html[data-gof-active]
-        [data-gof-popup="share"] svg {
+        html[data-gof-active] [data-gof-popup="share"] svg {
             color: #3b5998 !important;
         }
 
-        html[data-gof-active]
-        [data-gof-popup="share"] [role="button"]:hover {
-            background: #eceff5 !important;
+        /* CLASSIC PROFILE */
+
+        html[data-gof-profile] [data-gof-profile-surface] {
+            background-color: #fff !important;
+            background-image: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
         }
 
-        /* Compact action toolbar */
-
-        html[data-gof-active] [data-gof-action] {
-            min-height: 24px !important;
-            padding: 2px 4px !important;
+        html[data-gof-profile]
+        [data-gof-profile-surface]::before,
+        html[data-gof-profile]
+        [data-gof-profile-surface]::after {
+            background-image: none !important;
         }
 
-        html[data-gof-active]
-        [data-gof-action="like"] {
-            min-width: 34px !important;
+        html[data-gof-profile] [data-gof-cover-frame] {
+            height: 260px !important;
+            min-height: 260px !important;
+            max-height: 260px !important;
+            overflow: hidden !important;
+            border-radius: 0 !important;
         }
 
-        html[data-gof-active]
-        [data-gof-action="comment"] {
-            min-width: 58px !important;
+        html[data-gof-profile] [data-gof-cover] {
+            width: 100% !important;
+            height: 260px !important;
+            object-fit: cover !important;
+            object-position: center 30% !important;
+            border-radius: 0 !important;
         }
 
-        html[data-gof-active]
-        [data-gof-action="share"] {
-            min-width: 40px !important;
+        html[data-gof-profile] [data-gof-decoration] {
+            display: none !important;
         }
 
-        /* Classic comment timestamps */
-
-        html[data-gof-active]
-        [data-gof-comment] [data-gof-timestamp],
-
-        html[data-gof-active]
-        [data-gof-comment] [data-gof-timestamp] * {
-            color: #808080 !important;
-            font-size: 11px !important;
-            font-weight: normal !important;
+        #gof-profile-identity {
+            max-width: 940px;
+            margin: auto;
+            padding: 12px 0 8px;
+            background: #fff;
+            display: grid;
+            grid-template-columns: 180px minmax(0, 1fr);
+            gap: 14px;
         }
 
-        /* Classic comment links */
-
-        html[data-gof-active]
-        [data-gof-comment] [role="button"] {
-            color: #3b5998 !important;
-            font-size: 11px !important;
+        .gof-profile-picture {
+            width: 180px;
+            height: 180px;
+            padding: 0;
+            border: 0;
+            background: #fff;
+            cursor: pointer;
         }
 
-        /* Responsive layout */
+        .gof-profile-picture img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 0;
+        }
+
+        .gof-identity-details {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            gap: 8px;
+        }
+
+        .gof-identity-name-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .gof-identity-name {
+            margin: 0;
+            color: #333;
+            font: bold 21px Tahoma, Arial, sans-serif;
+        }
+
+        .gof-identity-friends {
+            color: #666;
+            font-size: 11px;
+        }
+
+        .gof-identity-bio {
+            color: #333;
+            font-size: 12px;
+            white-space: pre-line;
+        }
+
+        .gof-identity-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .gof-profile-action {
+            padding: 4px 9px;
+            border: 1px solid #999;
+            border-radius: 0;
+            background: #eceff5;
+            color: #333;
+            font: bold 11px Tahoma, Arial, sans-serif;
+            cursor: pointer;
+        }
+
+        #gof-profile-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 3px;
+            border-bottom: 1px solid #898f9c;
+            margin-top: auto;
+            padding-top: 8px;
+        }
+
+        .gof-profile-tab {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 65px;
+            height: 27px;
+            box-sizing: border-box;
+            padding: 0 8px;
+            border: 1px solid #898f9c;
+            border-bottom: 0;
+            border-radius: 0;
+            background: #f2f2f2;
+            color: #3b5998;
+            text-decoration: none;
+            font: bold 11px Tahoma, Arial, sans-serif;
+            cursor: pointer;
+        }
+
+        .gof-profile-tab:hover,
+        .gof-profile-tab[data-selected] {
+            background: #d8dfea;
+        }
+
+        html[data-gof-profile] [data-gof-profile-section] {
+            background: #fff !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            border: 1px solid #d8dfea !important;
+        }
+
+        html[data-gof-profile]
+        [data-gof-profile-section] h2 {
+            font: bold 12px Tahoma, Arial, sans-serif !important;
+            color: #333 !important;
+        }
 
         @media (max-width: 1049px) {
-            #gof-left,
-            #gof-right {
+            #gof-left, #gof-right {
                 display: none !important;
             }
 
@@ -808,12 +793,22 @@
             .gof-notification-group {
                 gap: 0;
             }
+
+            #gof-profile-identity {
+                grid-template-columns: 110px minmax(0, 1fr);
+            }
+
+            .gof-profile-picture {
+                width: 110px;
+                height: 110px;
+            }
         }
     `;
 
-    // ========================================
-    // 3. CLASSIC ICON LIBRARY
-    // ========================================
+    const style = document.createElement('style');
+    style.id = 'gof-styles';
+    style.textContent = css;
+    document.head.append(style);
 
     const icons = {
         friends:
@@ -821,70 +816,35 @@
             'M15 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z ' +
             'M1 17v-3c0-3 3-5 6-5s6 2 6 5v3z ' +
             'M14 17v-3c0-2-1-3-2-4 4-2 9 1 9 4v3z',
-
-        messages:
-            'M2 3h18v13H9l-5 4v-4H2z',
-
+        messages: 'M2 3h18v13H9l-5 4v-4H2z',
         notifications:
             'M11 1a10 10 0 1 0 0 20 10 10 0 0 0 0-20z ' +
             'M3 9h5l2 4-2 6-4-4z M13 3l5 4-3 4-4-2z',
-
         feed:
             'M2 2h18v18H2z M5 5v4h5V5z ' +
             'M12 5v2h5V5z M12 9v2h5V9z ' +
             'M5 13v2h12v-2z M5 17v1h12v-1z',
-
         photo:
             'M2 3h18v16H2z M4 17h14l-5-7-4 5-2-3z ' +
             'M6 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
-
-        video:
-            'M2 4h13v14H2z M15 8l6-4v14l-6-4z',
-
+        video: 'M2 4h13v14H2z M15 8l6-4v14l-6-4z',
         event:
             'M2 4h18v16H2z M5 1h2v5H5z ' +
             'M15 1h2v5h-2z M4 9v9h14V9z',
-
-        status:
-            'M2 3h18v13H8l-5 4v-4H2z',
-
+        status: 'M2 3h18v13H8l-5 4v-4H2z',
         link:
             'M8 3h9a4 4 0 0 1 0 8h-4V9h4a2 2 0 0 0 0-4H8z ' +
             'M14 19H5a4 4 0 0 1 0-8h4v2H5a2 2 0 0 0 0 4h9z ' +
             'M7 10h8v2H7z',
-
-        poke:
-            'M2 9h11V4l8 7-8 7v-5H2z'
+        poke: 'M2 9h11V4l8 7-8 7v-5H2z'
     };
 
-    function icon(name) {
-        const ns = 'http://www.w3.org/2000/svg';
-
-        const svg = document.createElementNS(ns, 'svg');
-        const path = document.createElementNS(ns, 'path');
-
-        svg.setAttribute('viewBox', '0 0 22 22');
-        svg.setAttribute('aria-hidden', 'true');
-        svg.setAttribute('focusable', 'false');
-
-        path.setAttribute('d', icons[name] || icons.feed);
-        path.setAttribute('fill-rule', 'evenodd');
-
-        svg.append(path);
-
-        return svg;
-    }
-
-    // ========================================
-    // 4. DOM UTILITIES
-    // ========================================
+    // DOM UTILITIES
 
     function make(tag, text = '', attrs = {}) {
         const el = document.createElement(tag);
 
-        if (text) {
-            el.textContent = text;
-        }
+        if (text) el.textContent = text;
 
         for (const [key, value] of Object.entries(attrs)) {
             el.setAttribute(key, value);
@@ -893,17 +853,27 @@
         return el;
     }
 
+    function icon(name) {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        const path = document.createElementNS(ns, 'path');
+
+        svg.setAttribute('viewBox', '0 0 22 22');
+        svg.setAttribute('aria-hidden', 'true');
+        path.setAttribute('d', icons[name] || icons.feed);
+        path.setAttribute('fill-rule', 'evenodd');
+
+        svg.append(path);
+        return svg;
+    }
+
     function link(text, href, className = '') {
-        return make('a', text, {
-            href,
-            class: className
-        });
+        return make('a', text, { href, class: className });
     }
 
     function mount(el, parent = document.body, before = null) {
         parent.insertBefore(el, before);
         owned.add(el);
-
         return el;
     }
 
@@ -911,26 +881,6 @@
         if (el && el.getAttribute(name) !== value) {
             el.setAttribute(name, value);
         }
-    }
-
-    function visible(el) {
-        if (!el || !el.isConnected) {
-            return false;
-        }
-
-        const rect = el.getBoundingClientRect();
-        const style = getComputedStyle(el);
-
-        return (
-            rect.width > 0 &&
-            rect.height > 0 &&
-            style.display !== 'none' &&
-            style.visibility !== 'hidden'
-        );
-    }
-
-    function isOwned(el) {
-        return Boolean(el?.closest?.('[id^="gof-"]'));
     }
 
     function removeOwned(id) {
@@ -942,82 +892,100 @@
         }
     }
 
-    function clearAttributes(names) {
-        const query = names
-            .map(name => '[' + name + ']')
-            .join(',');
+    function isOwned(el) {
+        return Boolean(el?.closest?.('[id^="gof-"]'));
+    }
 
-        document.querySelectorAll(query).forEach(el => {
-            names.forEach(name => el.removeAttribute(name));
-        });
+    function rect(el) {
+        return el.getBoundingClientRect();
+    }
+
+    function text(el) {
+        return (el?.textContent || '').replace(/\s+/g, ' ').trim();
+    }
+
+    function label(el) {
+        return (el?.getAttribute('aria-label') || '').trim();
+    }
+
+    function buttonLabel(el) {
+        return [
+            label(el),
+            el.getAttribute('title'),
+            text(el)
+        ].filter(Boolean).join(' ').trim();
+    }
+
+    function visible(el) {
+        if (!el?.isConnected) return false;
+
+        const r = rect(el);
+        const s = getComputedStyle(el);
+
+        return r.width > 0 &&
+            r.height > 0 &&
+            s.display !== 'none' &&
+            s.visibility !== 'hidden';
+    }
+
+    function imageSource(el) {
+        if (!el) return '';
+
+        return el.currentSrc ||
+            el.src ||
+            el.getAttribute('href') ||
+            el.getAttribute('xlink:href') ||
+            '';
+    }
+
+    function getImage(el) {
+        return imageSource(el?.querySelector('img,svg image'));
+    }
+
+    function nativeElements(scope, selector) {
+        return [...scope.querySelectorAll(selector)]
+            .filter(el => !isOwned(el));
+    }
+
+    function clearAll() {
+        for (const el of owned) el.remove();
+
+        owned.clear();
+
+        const elements = [
+            root,
+            ...document.querySelectorAll('*')
+        ];
+
+        for (const el of elements) {
+            for (const attr of [...el.attributes]) {
+                if (attr.name.startsWith('data-gof-')) {
+                    el.removeAttribute(attr.name);
+                }
+            }
+        }
     }
 
     function isHomepage() {
         return ['/', '/home.php'].includes(location.pathname);
     }
 
-    function clearHomepage() {
-        root.removeAttribute('data-gof-home');
+    // CLASSIC NAVIGATION
 
-        for (const el of owned) {
-            el.remove();
-        }
-
-        owned.clear();
-
-        clearAttributes([
-            'data-gof-feed',
-            'data-gof-banner',
-            'data-gof-native-rail',
-            'data-gof-composer',
-            'data-gof-composer-fallback'
-        ]);
-    }
-
-    function clearAll() {
-        clearHomepage();
-
-        root.removeAttribute('data-gof-active');
-        root.removeAttribute('data-gof-modal');
-
-        clearAttributes([
-            'data-gof-post',
-            'data-gof-post-author',
-            'data-gof-timestamp',
-            'data-gof-actions',
-            'data-gof-action',
-            'data-gof-action-text',
-            'data-gof-reacted',
-            'data-gof-comment',
-            'data-gof-comment-input',
-            'data-gof-avatar',
-            'data-gof-media',
-            'data-gof-dialog',
-            'data-gof-popup'
-        ]);
-    }
-
-    // ========================================
-    // 5. CLASSIC NAVIGATION
-    // ========================================
-
-    function notificationLink(label, href, iconName) {
+    function notificationLink(title, href, name) {
         const el = make('a', '', {
             href,
             class: 'gof-notification',
-            title: label,
-            'aria-label': label
+            title,
+            'aria-label': title
         });
 
-        el.append(icon(iconName));
-
+        el.append(icon(name));
         return el;
     }
 
     function createHeader() {
-        if (document.getElementById('gof-header')) {
-            return;
-        }
+        if (document.getElementById('gof-header')) return;
 
         const bar = make('header', '', {
             id: 'gof-header'
@@ -1040,13 +1008,11 @@
                 '/friends/requests/',
                 'friends'
             ),
-
             notificationLink(
                 'Messages',
                 '/messages/',
                 'messages'
             ),
-
             notificationLink(
                 'Notifications',
                 '/notifications/',
@@ -1067,7 +1033,6 @@
                 'aria-label': 'Search Facebook',
                 required: ''
             }),
-
             make('button', 'Search', {
                 type: 'submit'
             })
@@ -1077,11 +1042,7 @@
             logo,
             notifications,
             form,
-
-            make('span', '', {
-                class: 'gof-spacer'
-            }),
-
+            make('span', '', { class: 'gof-spacer' }),
             link('Home', '/'),
             link('Profile', '/me/', 'gof-secondary-link'),
             link('Account', '/settings/', 'gof-secondary-link')
@@ -1091,86 +1052,88 @@
         mount(bar);
     }
 
-    // ========================================
-    // 6. PERSONAL PROFILE
-    // ========================================
-
-    function getImage(container) {
-        if (!container) {
-            return '';
-        }
-
-        const img = container.querySelector('img');
-        const svgImage = container.querySelector('svg image');
-
-        return (
-            img?.currentSrc ||
-            img?.src ||
-            svgImage?.getAttribute('href') ||
-            svgImage?.getAttribute('xlink:href') ||
-            ''
+    function hideNativeNavigation(main) {
+        const navs = nativeElements(
+            document,
+            '[role="banner"],nav[aria-label="Facebook"],' +
+            '[role="navigation"][aria-label^="Account" i]'
         );
+
+        for (const nav of navs) {
+            if (nav.contains(main)) continue;
+
+            mark(nav, 'data-gof-banner');
+
+            let parent = nav.parentElement;
+
+            for (let i = 0; parent && i < 5; i++) {
+                if (parent.contains(main)) break;
+
+                const r = rect(parent);
+
+                if (
+                    r.width >= innerWidth * 0.9 &&
+                    r.height >= 30 &&
+                    r.height <= 100
+                ) {
+                    mark(parent, 'data-gof-banner');
+                }
+
+                parent = parent.parentElement;
+            }
+        }
     }
 
+    // PERSONAL SIDEBAR PROFILE
+
     function detectProfile() {
-        const sidebar = document.querySelector(selectors.sidebar);
-        const composer = document.querySelector(selectors.composer);
+        const sidebar = document.querySelector(
+            '[role="navigation"][aria-label^="Shortcut" i]'
+        );
+
+        const composer = document.querySelector(
+            '[role="region"][aria-label^="Create" i]'
+        );
+
+        const firstName = text(composer).match(
+            /what.s on your mind,\s*([^?]+)\?/i
+        )?.[1]?.trim() || '';
 
         let name = '';
         let photo = '';
 
-        const firstName = (composer?.textContent || '').match(
-            /what.s on your mind,\s*([^?]+)\?/i
-        )?.[1]?.trim() || '';
-
         if (sidebar) {
-            const candidates = [
-                ...sidebar.querySelectorAll('a[href]')
-            ];
-
-            const candidate = candidates.find(el => {
-                const text = el.textContent.trim();
-
-                return (
+            const candidate = [...sidebar.querySelectorAll('a[href]')]
+                .find(el =>
                     firstName &&
-                    text.toLowerCase().startsWith(
+                    text(el).toLowerCase().startsWith(
                         firstName.toLowerCase()
                     ) &&
-                    text.length < 80 &&
+                    text(el).length < 80 &&
                     getImage(el)
                 );
-            });
 
             if (candidate) {
-                name = candidate.textContent.trim();
+                name = text(candidate);
                 photo = getImage(candidate);
             }
         }
 
-        if (!photo && composer) {
-            photo = getImage(composer);
-        }
-
         return {
             name: name || profile.name || firstName || 'My Profile',
-            photo: photo || profile.photo || ''
+            photo: photo || profile.photo || getImage(composer)
         };
     }
 
     function updateProfile() {
         const container = document.getElementById('gof-profile');
-
-        if (!container) {
-            return;
-        }
+        if (!container) return;
 
         profile = detectProfile();
 
         const signature = JSON.stringify(profile);
 
-        if (container.dataset.profile === signature) {
-            return;
-        }
+        if (container.dataset.profile === signature) return;
 
         container.dataset.profile = signature;
         container.replaceChildren();
@@ -1200,30 +1163,22 @@
         container.append(info);
     }
 
-    // ========================================
-    // 7. SIDEBARS AND POKES
-    // ========================================
+    // CLASSIC SIDEBARS AND POKES
 
     function section(parent, title, entries) {
         parent.append(
-            make('div', title, {
-                class: 'gof-heading'
-            })
+            make('div', title, { class: 'gof-heading' })
         );
 
-        for (const [label, url, iconName] of entries) {
+        for (const [name, url, symbol] of entries) {
             const item = link('', url, 'gof-sidebar-link');
 
-            const symbol = make('span', '', {
+            const image = make('span', '', {
                 class: 'gof-sidebar-icon'
             });
 
-            symbol.append(icon(iconName));
-
-            item.append(
-                symbol,
-                make('span', label)
-            );
+            image.append(icon(symbol));
+            item.append(image, make('span', name));
 
             if (url === '/') {
                 item.classList.add('gof-active-link');
@@ -1287,40 +1242,28 @@
         updateProfile();
     }
 
-    // ========================================
-    // 8. NATIVE PUBLISHER INTEGRATION
-    // ========================================
-
-    function buttonLabel(el) {
-        return [
-            el.getAttribute('aria-label'),
-            el.getAttribute('title'),
-            el.textContent
-        ].filter(Boolean).join(' ').trim();
-    }
+    // SHARED CLASSIC PUBLISHER
 
     function findComposerButton(composer, type) {
-        const buttons = [
-            ...composer.querySelectorAll(buttonSelector)
-        ].filter(el => (
-            !isOwned(el) &&
-            !el.hasAttribute('disabled') &&
-            el.getAttribute('aria-disabled') !== 'true'
-        ));
+        const list = nativeElements(composer, buttons)
+            .filter(el =>
+                !el.hasAttribute('disabled') &&
+                el.getAttribute('aria-disabled') !== 'true'
+            );
 
-        const status = buttons.find(el =>
+        const status = list.find(el =>
             /what.s on your mind|create a post|write something/i
                 .test(buttonLabel(el))
         );
 
         if (type === 'photo') {
-            return buttons.find(el =>
+            return list.find(el =>
                 /photo|image/i.test(buttonLabel(el))
             ) || status;
         }
 
         if (type === 'video') {
-            return buttons.find(el =>
+            return list.find(el =>
                 /video/i.test(buttonLabel(el))
             ) || status;
         }
@@ -1328,63 +1271,60 @@
         return status;
     }
 
-    function openComposer(type) {
-        const composer = document.querySelector(selectors.composer);
+    function findComposer(main, header = null) {
+        const marked = main.querySelector('[data-gof-composer]');
 
-        if (!composer) {
-            return;
-        }
+        if (marked) return marked;
 
-        const button = findComposerButton(composer, type);
-
-        if (button) {
-            button.click();
-            return;
-        }
-
-        composer.removeAttribute('data-gof-composer');
-
-        mark(composer, 'data-gof-composer-fallback');
-
-        removeOwned('gof-publisher');
-        removeOwned('gof-feed-heading');
-
-        composer.scrollIntoView({
-            block: 'center',
-            behavior: 'smooth'
-        });
-    }
-
-    function publisherTab(label, type, iconName) {
-        const button = make('button', '', {
-            type: 'button',
-            class: 'gof-publisher-tab'
-        });
-
-        button.append(
-            icon(iconName),
-            make('span', label)
+        const region = nativeElements(
+            main,
+            '[role="region"][aria-label^="Create" i]'
+        ).find(el =>
+            !header?.contains(el) &&
+            findComposerButton(el, 'status')
         );
 
-        button.addEventListener('click', () => {
-            openComposer(type);
-        });
+        if (region) return region;
 
-        return button;
+        const status = nativeElements(main, buttons).find(el =>
+            !header?.contains(el) &&
+            !el.closest(dialogs) &&
+            /^what.s on your mind|^write something/i.test(
+                buttonLabel(el)
+            )
+        );
+
+        if (!status) return null;
+
+        let el = status.parentElement;
+
+        for (let i = 0; el && el !== main && i < 12; i++) {
+            const r = rect(el);
+            const t = text(el);
+
+            if (
+                r.width >= 250 &&
+                r.height <= 250 &&
+                /photo|video/i.test(t) &&
+                /live video|feeling|activity/i.test(t)
+            ) {
+                return el;
+            }
+
+            el = el.parentElement;
+        }
+
+        return null;
     }
 
-    function createPublisher(composer) {
-        if (!composer?.parentElement) {
-            return;
-        }
+    function createPublisher(composer, home) {
+        if (!composer?.parentElement) return;
 
         if (composer.hasAttribute('data-gof-composer-fallback')) {
             return;
         }
 
-        if (!findComposerButton(composer, 'status')) {
-            return;
-        }
+        if (!findComposerButton(composer, 'status')) return;
 
         const existing = document.getElementById('gof-publisher');
 
@@ -1396,14 +1336,25 @@
         removeOwned('gof-publisher');
         removeOwned('gof-feed-heading');
 
-        const heading = make('div', '', {
-            id: 'gof-feed-heading'
-        });
+        function openComposer(type) {
+            const native = findComposerButton(composer, type);
 
-        heading.append(
-            make('strong', 'News Feed'),
-            link('Most Recent', '/?sk=h_chr')
-        );
+            if (native?.isConnected) {
+                native.click();
+                return;
+            }
+
+            composer.removeAttribute('data-gof-composer');
+            mark(composer, 'data-gof-composer-fallback');
+
+            removeOwned('gof-publisher');
+            removeOwned('gof-feed-heading');
+
+            composer.scrollIntoView({
+                block: 'center',
+                behavior: 'smooth'
+            });
+        }
 
         const container = make('div', '', {
             id: 'gof-publisher'
@@ -1416,21 +1367,35 @@
         tabs.append(
             make('span', 'Share:', {
                 class: 'gof-publisher-label'
-            }),
-
-            publisherTab('Status', 'status', 'status'),
-            publisherTab('Photo', 'photo', 'photo'),
-            publisherTab('Link', 'link', 'link'),
-            publisherTab('Video', 'video', 'video')
+            })
         );
+
+        for (const [name, type] of [
+            ['Status', 'status'],
+            ['Photo', 'photo'],
+            ['Link', 'link'],
+            ['Video', 'video']
+        ]) {
+            const button = make('button', '', {
+                type: 'button',
+                class: 'gof-publisher-tab'
+            });
+
+            button.append(icon(type), make('span', name));
+
+            button.addEventListener('click', () => {
+                openComposer(type);
+            });
+
+            tabs.append(button);
+        }
 
         const status = make(
             'button',
             "What's on your mind?",
             {
                 type: 'button',
-                class: 'gof-status-field',
-                'aria-label': 'Create a status post'
+                class: 'gof-status-field'
             }
         );
 
@@ -1454,66 +1419,47 @@
         footer.append(share);
         container.append(tabs, status, footer);
 
-        mount(heading, composer.parentElement, composer);
-        mount(container, composer.parentElement, composer);
+        if (home) {
+            const heading = make('div', '', {
+                id: 'gof-feed-heading'
+            });
 
+            heading.append(
+                make('strong', 'News Feed'),
+                link('Most Recent', '/?sk=h_chr')
+            );
+
+            mount(heading, composer.parentElement, composer);
+        }
+
+        mount(container, composer.parentElement, composer);
         mark(composer, 'data-gof-composer');
     }
 
-    // ========================================
-    // 9. NATIVE ACTION DETECTION
-    // ========================================
-
-    function getLabel(el) {
-        return (el?.getAttribute('aria-label') || '').trim();
-    }
+    // NATIVE POST ACTIONS
 
     function isReactionButton(el) {
-        const label = getLabel(el);
-
-        /*
-         * Confirmed native labels:
-         *
-         * React with Like to ...
-         *
-         * A plain "Like" label may belong to
-         * the reaction summary, so it is not
-         * used as a new detection candidate.
-         */
+        const t = label(el);
 
         return (
-            /^React with (Like|Love|Care|Haha|Wow|Sad|Angry)\b/i
-                .test(label) ||
-
-            /^Remove (your )?(Like|Love|Care|Haha|Wow|Sad|Angry|reaction)\b/i
-                .test(label) ||
-
-            /^Unlike\b/i.test(label) ||
-
+            /^React with (Like|Love|Care|Haha|Wow|Sad|Angry)\b/i.test(t) ||
+            /^Remove (your )?(Like|Love|Care|Haha|Wow|Sad|Angry|reaction)\b/i.test(t) ||
+            /^Unlike\b/i.test(t) ||
             (
                 el.getAttribute('data-gof-action') === 'like' &&
-                /^(Like|Love|Care|Haha|Wow|Sad|Angry)$/i
-                    .test(label)
+                /^(Like|Love|Care|Haha|Wow|Sad|Angry)$/i.test(t)
             )
         );
     }
 
-    function findLikeButton(container) {
-        const buttons = [
-            ...container.querySelectorAll(buttonSelector)
-        ];
-
-        return buttons.find(el =>
-            !isOwned(el) &&
-            isReactionButton(el) &&
-            visible(el)
-        ) || null;
+    function findLikeButton(scope) {
+        return nativeElements(scope, buttons).find(el =>
+            isReactionButton(el) && visible(el)
+        );
     }
 
-    function getAuthorName(commentButton) {
-        const label = getLabel(commentButton);
-
-        return label.match(
+    function authorName(comment) {
+        return label(comment).match(
             /^Comment on\s+(.+?)\s*['’]s\s+post/i
         )?.[1]?.trim() || '';
     }
@@ -1521,45 +1467,27 @@
     function findActionRow(comment, scope) {
         let el = comment.parentElement;
 
-        for (
-            let level = 0;
-            el && level < 24;
-            level++, el = el.parentElement
-        ) {
-            if (!scope.contains(el)) {
-                break;
-            }
+        for (let i = 0; el && i < 24; i++) {
+            if (!scope.contains(el)) break;
 
-            const comments = el.querySelectorAll(
-                selectors.comment
-            );
+            const count = el.querySelectorAll(comments).length;
 
-            if (comments.length > 1) {
-                break;
-            }
+            if (count > 1) break;
 
             const like = findLikeButton(el);
 
-            const shares = [
-                ...el.querySelectorAll(selectors.share)
-            ].filter(visible);
+            const share = nativeElements(el, shares)
+                .filter(visible);
 
-            const rect = el.getBoundingClientRect();
-
-            /*
-             * Share is optional.
-             *
-             * Like and Comment are sufficient
-             * to identify the native toolbar.
-             */
+            const r = rect(el);
 
             if (
-                comments.length === 1 &&
-                shares.length <= 1 &&
+                count === 1 &&
+                share.length <= 1 &&
                 like &&
-                rect.width >= 70 &&
+                r.width >= 70 &&
                 (
-                    rect.height <= 120 ||
+                    r.height <= 120 ||
                     el.hasAttribute('data-gof-actions')
                 )
             ) {
@@ -1567,303 +1495,148 @@
                     row: el,
                     like,
                     comment,
-                    share: shares[0] || null
+                    share: share[0] || null
                 };
             }
 
-            if (el === scope) {
-                break;
-            }
+            if (el === scope) break;
+            el = el.parentElement;
         }
 
         return null;
     }
 
-    // ========================================
-    // 10. STRUCTURAL POST DETECTION
-    // ========================================
-
-    function findPostContainer(actions, scope) {
-        const authorName = getAuthorName(actions.comment);
-
+    function findPost(actions, scope) {
+        const name = authorName(actions.comment);
         let el = actions.row.parentElement;
         let fallback = null;
 
-        for (
-            let level = 0;
-            el && level < 26;
-            level++, el = el.parentElement
-        ) {
-            if (!scope.contains(el)) {
-                break;
-            }
+        for (let i = 0; el && i < 26; i++) {
+            if (!scope.contains(el)) break;
 
-            const comments = el.querySelectorAll(
-                selectors.comment
+            const count = el.querySelectorAll(comments).length;
+
+            if (count > 1) break;
+
+            if (el.querySelector(
+                '[role="region"][aria-label^="Create" i],' +
+                '[data-gof-composer]'
+            )) break;
+
+            const r = rect(el);
+            const links = nativeElements(el, 'a[href],[role="link"]');
+
+            const hasAuthor = name && links.some(a =>
+                text(a).toLowerCase() === name.toLowerCase()
             );
 
-            if (comments.length > 1) {
-                break;
-            }
-
-            if (el.querySelector(selectors.composer)) {
-                break;
-            }
-
-            const rect = el.getBoundingClientRect();
-
-            const links = [
-                ...el.querySelectorAll(
-                    'a[href], [role="link"]'
-                )
-            ];
-
-            const headings = el.querySelectorAll(
-                'h2, h3, h4, [role="heading"]'
-            );
-
-            const hasAuthor = authorName && links.some(link =>
-                link.textContent.trim().toLowerCase() ===
-                authorName.toLowerCase()
-            );
-
-            const hasMedia = Boolean(
-                el.querySelector('img, video, svg image')
-            );
+            const media = el.querySelector('img,video,svg image');
 
             const hasContent =
                 links.length >= 2 ||
-                hasMedia ||
-                el.textContent.trim().length >= 40;
+                media ||
+                text(el).length >= 40;
 
-            const valid =
-                comments.length === 1 &&
-                rect.width >= 200 &&
-                rect.height >= 90 &&
-                hasContent;
+            if (
+                count === 1 &&
+                r.width >= 200 &&
+                r.height >= 90 &&
+                hasContent &&
+                el !== scope
+            ) {
+                fallback ||= el;
 
-            if (valid) {
-                if (!fallback && el !== scope) {
-                    fallback = el;
-                }
-
-                /*
-                 * Prefer a container that contains
-                 * both the toolbar and post author.
-                 */
-
-                if (hasAuthor && el !== scope) {
-                    return el;
-                }
+                if (hasAuthor) return el;
 
                 if (
-                    headings.length &&
-                    hasMedia &&
-                    el !== scope
+                    media &&
+                    el.querySelector('h2,h3,h4,[role="heading"]')
                 ) {
                     return el;
                 }
             }
 
-            if (el === scope) {
-                break;
-            }
+            if (el === scope) break;
+            el = el.parentElement;
         }
 
         return fallback;
     }
 
-    function detectPosts(scope) {
-        const results = [];
-        const seen = new Set();
+    function setAction(el, type, value) {
+        if (!el) return;
 
-        const comments = scope.querySelectorAll(
-            selectors.comment
-        );
-
-        for (const comment of comments) {
-            if (isOwned(comment) || !visible(comment)) {
-                continue;
-            }
-
-            const dialog = comment.closest(selectors.dialog);
-
-            if (dialog && !dialog.contains(scope)) {
-                continue;
-            }
-
-            const actions = findActionRow(comment, scope);
-
-            if (!actions) {
-                continue;
-            }
-
-            const post = findPostContainer(actions, scope);
-
-            if (!post || seen.has(post)) {
-                continue;
-            }
-
-            seen.add(post);
-
-            results.push({
-                post,
-                actions
-            });
-        }
-
-        return results;
-    }
-
-    // ========================================
-    // 11. CLASSIC ACTION LABELS
-    // ========================================
-
-    function getReactionState(button) {
-        const label = getLabel(button);
-
-        const pressed =
-            button.getAttribute('aria-pressed') === 'true';
-
-        const removed = label.match(
-            /^Remove (?:your )?(Like|Love|Care|Haha|Wow|Sad|Angry)\b/i
-        );
-
-        if (removed) {
-            return {
-                text: removed[1].toLowerCase() === 'like'
-                    ? 'Unlike'
-                    : removed[1],
-
-                reacted: true
-            };
-        }
-
-        if (/^Unlike\b/i.test(label)) {
-            return {
-                text: 'Unlike',
-                reacted: true
-            };
-        }
-
-        if (/^Remove (your )?reaction\b/i.test(label)) {
-            return {
-                text: 'Unlike',
-                reacted: true
-            };
-        }
-
-        return {
-            text: pressed ? 'Unlike' : 'Like',
-            reacted: pressed
-        };
-    }
-
-    function setAction(button, type, text) {
-        if (!button) {
-            return;
-        }
-
-        mark(button, 'data-gof-action', type);
-        mark(button, 'data-gof-action-text', text);
+        mark(el, 'data-gof-action', type);
+        mark(el, 'data-gof-action-text', value);
     }
 
     function styleActions(actions) {
         mark(actions.row, 'data-gof-actions');
 
-        const reaction = getReactionState(actions.like);
+        const t = label(actions.like);
 
-        setAction(
-            actions.like,
-            'like',
-            reaction.text
+        const removed = t.match(
+            /^Remove (?:your )?(Like|Love|Care|Haha|Wow|Sad|Angry)\b/i
         );
+
+        const reacted = Boolean(
+            removed ||
+            /^Unlike\b/i.test(t) ||
+            /^Remove (your )?reaction\b/i.test(t) ||
+            actions.like.getAttribute('aria-pressed') === 'true'
+        );
+
+        const reactionText = removed &&
+            removed[1].toLowerCase() !== 'like'
+                ? removed[1]
+                : reacted ? 'Unlike' : 'Like';
+
+        setAction(actions.like, 'like', reactionText);
 
         actions.like.toggleAttribute(
             'data-gof-reacted',
-            reaction.reacted
+            reacted
         );
 
-        setAction(
-            actions.comment,
-            'comment',
-            'Comment'
-        );
-
-        if (actions.share) {
-            setAction(
-                actions.share,
-                'share',
-                'Share'
-            );
-        }
-
-        /*
-         * Do not replace native buttons.
-         * Do not modify their aria-labels.
-         * Do not attach synthetic click handlers.
-         *
-         * The reaction summary remains untouched.
-         */
+        setAction(actions.comment, 'comment', 'Comment');
+        setAction(actions.share, 'share', 'Share');
     }
 
-    // ========================================
-    // 12. AUTHORS AND TIMESTAMPS
-    // ========================================
-
-    function isTimestamp(text) {
+    function isTimestamp(t) {
         return (
-            /^\d+\s*(s|m|h|d|w)$/i.test(text) ||
-
-            /^\d+\s*(seconds?|minutes?|hours?|days?|weeks?)(\s+ago)?$/i
-                .test(text) ||
-
-            /^(yesterday|just now|today)$/i.test(text) ||
-
-            /^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+/i
-                .test(text) ||
-
-            /^(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d+/i
-                .test(text)
+            /^\d+\s*(s|m|h|d|w)$/i.test(t) ||
+            /^\d+\s*(seconds?|minutes?|hours?|days?|weeks?)(\s+ago)?$/i.test(t) ||
+            /^(yesterday|just now|today)$/i.test(t) ||
+            /^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+/i.test(t) ||
+            /^(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d+/i.test(t)
         );
     }
 
     function styleAuthors(post, actions) {
-        const authorName = getAuthorName(actions.comment);
+        const name = authorName(actions.comment);
 
-        const links = post.querySelectorAll(
-            'a[href], [role="link"]'
-        );
+        for (const el of nativeElements(post, 'a[href],[role="link"]')) {
+            const t = text(el);
 
-        for (const el of links) {
-            const text = el.textContent.trim();
+            if (!t || t.length > 120) continue;
 
-            if (!text || text.length > 120) {
-                continue;
-            }
-
-            if (isTimestamp(text)) {
+            if (isTimestamp(t)) {
                 el.removeAttribute('data-gof-post-author');
                 mark(el, 'data-gof-timestamp');
-                continue;
-            }
-
-            if (
-                authorName &&
-                text.toLowerCase() === authorName.toLowerCase()
+            } else if (
+                name &&
+                t.toLowerCase() === name.toLowerCase()
             ) {
                 el.removeAttribute('data-gof-timestamp');
                 mark(el, 'data-gof-post-author');
             }
         }
 
-        const headings = post.querySelectorAll(
-            'h2, h3, h4, [role="heading"]'
-        );
-
-        for (const heading of headings) {
+        for (const heading of post.querySelectorAll(
+            'h2,h3,h4,[role="heading"]'
+        )) {
             const author = heading.querySelector(
-                'a[href], [role="link"]'
+                'a[href],[role="link"]'
             );
 
             if (
@@ -1874,430 +1647,919 @@
             }
         }
 
-        /*
-         * Some timestamps are spans rather
-         * than conventional hyperlinks.
-         */
+        for (const span of post.querySelectorAll('span')) {
+            if (span.children.length) continue;
 
-        const spans = post.querySelectorAll('span');
+            const t = text(span);
 
-        for (const span of spans) {
-            if (span.children.length) {
-                continue;
-            }
+            if (t && t.length <= 60 && isTimestamp(t)) {
+                const a = span.closest('a[href],[role="link"]');
 
-            const text = span.textContent.trim();
-
-            if (
-                text &&
-                text.length <= 60 &&
-                isTimestamp(text)
-            ) {
-                const timeLink = span.closest(
-                    'a[href], [role="link"]'
+                mark(
+                    a && post.contains(a) ? a : span,
+                    'data-gof-timestamp'
                 );
-
-                if (timeLink && post.contains(timeLink)) {
-                    mark(timeLink, 'data-gof-timestamp');
-                } else {
-                    mark(span, 'data-gof-timestamp');
-                }
             }
         }
     }
 
-    // ========================================
-    // 13. AVATARS AND MEDIA
-    // ========================================
-
     function styleMedia(post) {
-        const avatars = post.querySelectorAll(
-            'svg:has(image), img'
-        );
+        for (const el of post.querySelectorAll(
+            'svg:has(image),img'
+        )) {
+            const r = rect(el);
 
-        for (const el of avatars) {
-            const rect = el.getBoundingClientRect();
-
-            const smallSquare =
-                rect.width >= 20 &&
-                rect.width <= 65 &&
-                Math.abs(rect.width - rect.height) <= 5;
-
-            if (smallSquare) {
+            if (
+                r.width >= 20 &&
+                r.width <= 65 &&
+                Math.abs(r.width - r.height) <= 5
+            ) {
                 mark(el, 'data-gof-avatar');
             }
         }
 
-        const media = post.querySelectorAll(
-            'img, video'
-        );
+        for (const el of post.querySelectorAll('img,video')) {
+            const r = rect(el);
 
-        for (const el of media) {
-            const rect = el.getBoundingClientRect();
-
-            if (rect.width < 100 || rect.height < 80) {
-                continue;
-            }
+            if (r.width < 100 || r.height < 80) continue;
 
             mark(el, 'data-gof-media');
 
             const parent = el.parentElement;
 
-            if (!parent || parent === post) {
-                continue;
-            }
+            if (!parent || parent === post) continue;
 
-            const parentRect = parent.getBoundingClientRect();
+            const p = rect(parent);
 
             if (
-                Math.abs(parentRect.width - rect.width) <= 4 &&
-                Math.abs(parentRect.height - rect.height) <= 4
+                Math.abs(p.width - r.width) <= 4 &&
+                Math.abs(p.height - r.height) <= 4
             ) {
                 mark(parent, 'data-gof-media');
             }
         }
     }
 
-    // ========================================
-    // 14. CLASSIC COMMENTS
-    // ========================================
-
     function styleComments(scope) {
-        const comments = scope.querySelectorAll(
-            '[role="article"][aria-label^="Comment" i], ' +
+        const list = scope.querySelectorAll(
+            '[role="article"][aria-label^="Comment" i],' +
             '[role="group"][aria-label^="Comment by" i]'
         );
 
-        for (const comment of comments) {
-            if (comment.textContent.trim()) {
-                mark(comment, 'data-gof-comment');
-                styleMedia(comment);
-            }
+        for (const comment of list) {
+            if (!text(comment)) continue;
+
+            mark(comment, 'data-gof-comment');
+            styleMedia(comment);
         }
 
-        const inputs = scope.querySelectorAll(
+        for (const input of scope.querySelectorAll(
             '[contenteditable="true"]'
-        );
-
-        for (const input of inputs) {
-            const label = [
-                input.getAttribute('aria-label'),
+        )) {
+            const t = [
+                label(input),
                 input.getAttribute('aria-placeholder'),
                 input.getAttribute('data-placeholder')
             ].filter(Boolean).join(' ');
 
-            if (/comment|reply/i.test(label)) {
+            if (/comment|reply/i.test(t)) {
                 mark(input, 'data-gof-comment-input');
             }
         }
     }
 
-    // ========================================
-    // 15. APPLY POST STYLING
-    // ========================================
-
     function stylePosts(scope) {
-        if (!scope || !scope.isConnected) {
-            return;
-        }
+        if (!scope?.isConnected) return;
 
-        const detected = detectPosts(scope);
+        const seen = new Set();
 
-        for (const { post, actions } of detected) {
+        for (const comment of nativeElements(scope, comments)) {
+            if (!visible(comment)) continue;
+
+            const dialog = comment.closest(dialogs);
+
+            if (dialog && !dialog.contains(scope)) continue;
+
+            const actions = findActionRow(comment, scope);
+            if (!actions) continue;
+
+            const post = findPost(actions, scope);
+
+            if (!post || seen.has(post)) continue;
+
+            seen.add(post);
+
             mark(post, 'data-gof-post');
-
             styleActions(actions);
             styleAuthors(post, actions);
             styleMedia(post);
             styleComments(post);
         }
 
-        /*
-         * Remove action styling if Facebook
-         * reuses an existing button for a
-         * different purpose.
-         */
-
-        const markedButtons = scope.querySelectorAll(
-            '[data-gof-action]'
-        );
-
-        for (const button of markedButtons) {
-            const type = button.getAttribute('data-gof-action');
-            const label = getLabel(button);
+        for (const el of scope.querySelectorAll('[data-gof-action]')) {
+            const type = el.getAttribute('data-gof-action');
 
             const valid =
-                (
-                    type === 'like' &&
-                    isReactionButton(button)
-                ) ||
-
-                (
-                    type === 'comment' &&
-                    /^Comment on /i.test(label)
-                ) ||
-
-                (
-                    type === 'share' &&
-                    /^Share /i.test(label)
-                );
+                (type === 'like' && isReactionButton(el)) ||
+                (type === 'comment' && /^Comment on /i.test(label(el))) ||
+                (type === 'share' && /^Share /i.test(label(el)));
 
             if (!valid) {
-                button.removeAttribute('data-gof-action');
-                button.removeAttribute('data-gof-action-text');
-                button.removeAttribute('data-gof-reacted');
+                el.removeAttribute('data-gof-action');
+                el.removeAttribute('data-gof-action-text');
+                el.removeAttribute('data-gof-reacted');
+            }
+        }
+
+        styleComments(scope);
+    }
+
+    // DIALOGS AND POPUPS
+
+    function updateDialogs() {
+        let modal = false;
+
+        for (const dialog of nativeElements(document, dialogs)) {
+            if (!visible(dialog)) continue;
+
+            const t = text(dialog);
+
+            const sharePopup =
+                /share to|send in messenger|copy link|share now/i.test(t) &&
+                dialog.getAttribute('aria-modal') !== 'true';
+
+            if (sharePopup) {
+                mark(dialog, 'data-gof-popup', 'share');
+                continue;
+            }
+
+            mark(dialog, 'data-gof-dialog');
+
+            if (dialog.getAttribute('aria-modal') === 'true') {
+                modal = true;
+            }
+
+            stylePosts(dialog);
+        }
+
+        root.toggleAttribute('data-gof-modal', modal);
+    }
+
+    // CLASSIC PROFILE DETECTION
+
+    function findProfileTabs(main) {
+        return nativeElements(main, '[role="tablist"]').find(el => {
+            const t = text(el);
+
+            return (
+                /about/i.test(t) &&
+                /friends/i.test(t) &&
+                /photos/i.test(t)
+            );
+        });
+    }
+
+    function findProfileHeader(main, tabs) {
+        let el = tabs.parentElement;
+
+        for (let i = 0; el && el !== main && i < 18; i++) {
+            const cover = nativeElements(el, 'img').find(img => {
+                if (img.hasAttribute('data-gof-cover')) return true;
+
+                const r = rect(img);
+
+                return (
+                    r.width >= 450 &&
+                    r.height >= 100 &&
+                    r.width / r.height >= 1.5
+                );
+            });
+
+            if (cover) return el;
+
+            el = el.parentElement;
+        }
+
+        return null;
+    }
+
+    function findCover(header) {
+        const marked = header.querySelector('[data-gof-cover]');
+
+        if (marked) return marked;
+
+        return nativeElements(header, 'img')
+            .filter(img => {
+                const r = rect(img);
+
+                return (
+                    r.width >= 450 &&
+                    r.height >= 100 &&
+                    r.width / r.height >= 1.5
+                );
+            })
+            .sort((a, b) => rect(a).width - rect(b).width)[0];
+    }
+
+    function styleProfileBackground(header, main, cover) {
+        let el = header;
+
+        while (el && el !== main) {
+            mark(el, 'data-gof-profile-surface');
+            el = el.parentElement;
+        }
+
+        for (const div of nativeElements(header, 'div')) {
+            if (
+                div.closest(dialogs) ||
+                div.closest(buttons) ||
+                div === cover ||
+                div.contains(cover)
+            ) continue;
+
+            const r = rect(div);
+
+            if (r.width < 300 || r.height < 25) continue;
+
+            const s = getComputedStyle(div);
+
+            const rgb = s.backgroundColor.match(
+                /rgba?\((\d+),\s*(\d+),\s*(\d+)/
+            );
+
+            const dark = rgb &&
+                Number(rgb[1]) < 100 &&
+                Number(rgb[2]) < 100 &&
+                Number(rgb[3]) < 100 &&
+                s.backgroundColor !== 'rgba(0, 0, 0, 0)';
+
+            if (dark || /gradient\(/i.test(s.backgroundImage)) {
+                mark(div, 'data-gof-profile-surface');
             }
         }
     }
 
-    // ========================================
-    // 16. PERSISTENT DIALOG MANAGEMENT
-    // ========================================
+    function styleCover(header, cover, tabs) {
+        if (!cover) return;
 
-    function updateDialogs() {
-        const dialogs = [
-            ...document.querySelectorAll(selectors.dialog)
-        ].filter(el => visible(el) && !isOwned(el));
+        const r = rect(cover);
+        let frame = cover.parentElement;
+        let parent = frame;
 
-        const modals = dialogs.filter(el =>
-            el.getAttribute('aria-modal') === 'true'
+        for (let i = 0; parent && i < 8; i++) {
+            if (
+                parent === header ||
+                parent.contains(tabs) ||
+                parent.matches('svg:has(image)')
+            ) break;
+
+            const p = rect(parent);
+
+            if (
+                Math.abs(p.width - r.width) <= 35 &&
+                p.height >= 150 &&
+                p.height <= 500
+            ) {
+                frame = parent;
+            }
+
+            parent = parent.parentElement;
+        }
+
+        mark(cover, 'data-gof-cover');
+        mark(frame, 'data-gof-cover-frame');
+
+        for (const img of nativeElements(header, 'img')) {
+            if (img === cover) continue;
+
+            const p = rect(img);
+
+            if (
+                p.width >= r.width * 1.2 &&
+                p.width >= innerWidth * 0.9
+            ) {
+                mark(img, 'data-gof-decoration');
+            }
+        }
+    }
+
+    function commonAncestor(a, b, limit) {
+        let el = a;
+
+        while (el && el !== limit) {
+            if (el.contains(b)) return el;
+            el = el.parentElement;
+        }
+
+        return null;
+    }
+
+    function findIdentity(header, tabs, cover) {
+        const source = header.querySelector(
+            '[data-gof-native-identity]'
+        ) || header;
+
+        const avatars = nativeElements(source, 'svg image,img');
+
+        const avatar = avatars.find(el => {
+            if (el.hasAttribute('data-gof-profile-avatar')) return true;
+
+            const r = rect(el);
+
+            return (
+                el !== cover &&
+                r.width >= 100 &&
+                r.width <= 250 &&
+                Math.abs(r.width - r.height) <= 15
+            );
+        });
+
+        if (!avatar) return null;
+
+        const photo = imageSource(avatar);
+        if (!photo) return null;
+
+        const headings = nativeElements(
+            source,
+            'h1,h2,[role="heading"]'
+        ).filter(el =>
+            !tabs.contains(el) &&
+            text(el) &&
+            text(el).length <= 120
         );
 
-        root.toggleAttribute(
-            'data-gof-modal',
-            modals.length > 0
+        let nameEl = headings.find(el => el.tagName === 'H1') ||
+            headings[0];
+
+        if (!nameEl) {
+            nameEl = nativeElements(source, 'span').find(el =>
+                !el.children.length &&
+                text(el) &&
+                text(el).length <= 120 &&
+                parseFloat(getComputedStyle(el).fontSize) >= 24
+            );
+        }
+
+        if (!nameEl) return null;
+
+        let identity = source !== header
+            ? source
+            : commonAncestor(avatar, nameEl, header);
+
+        if (
+            !identity ||
+            identity === header ||
+            identity.contains(tabs) ||
+            identity.contains(cover)
+        ) {
+            return null;
+        }
+
+        let parent = identity.parentElement;
+
+        for (let i = 0; parent && i < 4; i++) {
+            if (
+                parent === header ||
+                parent.contains(tabs) ||
+                parent.contains(cover)
+            ) break;
+
+            if (
+                /edit profile|add to story|add friend|message/i.test(
+                    text(parent)
+                )
+            ) {
+                identity = parent;
+            }
+
+            parent = parent.parentElement;
+        }
+
+        mark(avatar, 'data-gof-profile-avatar');
+
+        const name = text(nameEl);
+
+        const friendCount = nativeElements(identity, 'a,span')
+            .map(text)
+            .find(t => /^[\d,.]+\s+friends?$/i.test(t)) || '';
+
+        const bio = nativeElements(identity, '[dir="auto"]')
+            .map(text)
+            .find(t =>
+                t &&
+                t !== name &&
+                t !== friendCount &&
+                t.length <= 300 &&
+                !/edit profile|add to story|share a thought|friends|message/i.test(t)
+            ) || '';
+
+        const avatarControl = avatar.closest(
+            'button,[role="button"],a[href]'
         );
 
-        document.querySelectorAll(
-            '[data-gof-dialog], [data-gof-popup]'
-        ).forEach(el => {
-            if (!dialogs.includes(el)) {
-                el.removeAttribute('data-gof-dialog');
-                el.removeAttribute('data-gof-popup');
+        const nativeButtons = nativeElements(identity, buttons);
+
+        return {
+            identity,
+            avatarControl,
+            photo,
+            name,
+            friendCount,
+            bio,
+            nativeButtons
+        };
+    }
+
+    // CLASSIC PROFILE TABS
+
+    function getNativeTabs(tabs) {
+        const list = nativeElements(
+            tabs,
+            '[role="tab"],a[href],[role="button"]'
+        );
+
+        const definitions = [
+            ['Wall', /^(posts|all|wall)$/i],
+            ['Info', /^about$/i],
+            ['Photos', /^photos$/i],
+            ['Friends', /^friends$/i],
+            ['More', /^more$/i]
+        ];
+
+        return definitions.map(([name, pattern]) => ({
+            name,
+            native: list.find(el =>
+                pattern.test(text(el)) ||
+                pattern.test(label(el))
+            )
+        })).filter(item => item.native);
+    }
+
+    function updateActiveTabs(tabs) {
+        const list = getNativeTabs(tabs);
+
+        for (const item of list) {
+            const custom = document.querySelector(
+                '#gof-profile-tabs [data-tab="' + item.name + '"]'
+            );
+
+            if (!custom) continue;
+
+            const selected =
+                item.native.getAttribute('aria-selected') === 'true' ||
+                item.native.getAttribute('aria-current') === 'page';
+
+            custom.toggleAttribute('data-selected', selected);
+        }
+    }
+
+    function buildTabs(tabs) {
+        const nav = make('nav', '', {
+            id: 'gof-profile-tabs',
+            'aria-label': 'Classic profile navigation'
+        });
+
+        for (const item of getNativeTabs(tabs)) {
+            const href = item.native.getAttribute('href');
+
+            const tab = make(
+                href ? 'a' : 'button',
+                item.name,
+                href
+                    ? { href, class: 'gof-profile-tab' }
+                    : {
+                        type: 'button',
+                        class: 'gof-profile-tab'
+                    }
+            );
+
+            tab.dataset.tab = item.name;
+
+            tab.addEventListener('click', event => {
+                if (
+                    href &&
+                    (event.ctrlKey || event.metaKey || event.shiftKey)
+                ) return;
+
+                const current = getNativeTabs(tabs)
+                    .find(entry => entry.name === item.name);
+
+                if (current?.native.isConnected) {
+                    event.preventDefault();
+                    current.native.click();
+                }
+            });
+
+            nav.append(tab);
+        }
+
+        return nav;
+    }
+
+    function createIdentity(data, tabs) {
+        const existing = document.getElementById(
+            'gof-profile-identity'
+        );
+
+        const signature = JSON.stringify([
+            data.name,
+            data.photo,
+            data.friendCount,
+            data.bio,
+            data.nativeButtons.map(buttonLabel)
+        ]);
+
+        if (
+            existing?.dataset.signature === signature &&
+            existing.nextElementSibling === data.identity
+        ) {
+            mark(data.identity, 'data-gof-native-control');
+            mark(tabs, 'data-gof-native-control');
+            updateActiveTabs(tabs);
+            return;
+        }
+
+        removeOwned('gof-profile-identity');
+        removeOwned('gof-profile-tabs');
+
+        const identity = make('section', '', {
+            id: 'gof-profile-identity'
+        });
+
+        identity.dataset.signature = signature;
+
+        const picture = make('button', '', {
+            type: 'button',
+            class: 'gof-profile-picture',
+            'aria-label': 'View profile picture'
+        });
+
+        picture.append(
+            make('img', '', {
+                src: data.photo,
+                alt: data.name
+            })
+        );
+
+        picture.addEventListener('click', () => {
+            if (data.avatarControl?.isConnected) {
+                data.avatarControl.click();
             }
         });
 
-        for (const dialog of dialogs) {
-            const text = dialog.textContent.trim();
+        const details = make('div', '', {
+            class: 'gof-identity-details'
+        });
 
-            const isModal =
-                dialog.getAttribute('aria-modal') === 'true';
+        const nameRow = make('div', '', {
+            class: 'gof-identity-name-row'
+        });
 
-            const containsModal = Boolean(
-                dialog.querySelector('[aria-modal="true"]')
-            );
-
-            const isShare =
-                !isModal &&
-                !containsModal &&
-                /Share to Feed/i.test(text);
-
-            if (isShare) {
-                mark(dialog, 'data-gof-popup', 'share');
-                dialog.removeAttribute('data-gof-dialog');
-                continue;
-            }
-
-            dialog.removeAttribute('data-gof-popup');
-
-            if (isModal) {
-                mark(dialog, 'data-gof-dialog');
-
-                styleComments(dialog);
-                stylePosts(dialog);
-            } else {
-                dialog.removeAttribute('data-gof-dialog');
-            }
-        }
-
-        return modals;
-    }
-
-    // ========================================
-    // 17. NATIVE SIDEBARS
-    // ========================================
-
-    function hideNativeRails(main, feed, banner) {
-        const candidates = document.querySelectorAll(
-            selectors.sidebar + ', [role="complementary"]'
+        nameRow.append(
+            make('h1', data.name, {
+                class: 'gof-identity-name'
+            })
         );
 
-        for (const el of candidates) {
-            if (
-                isOwned(el) ||
-                el.closest(selectors.dialog)
-            ) {
-                continue;
-            }
+        const actions = make('div', '', {
+            class: 'gof-identity-actions'
+        });
+
+        const allowed = [
+            'Edit Profile',
+            'Add Friend',
+            'Friends',
+            'Message',
+            'Follow',
+            'Following'
+        ];
+
+        for (const title of allowed) {
+            const native = data.nativeButtons.find(el =>
+                label(el).toLowerCase() === title.toLowerCase() ||
+                text(el).toLowerCase() === title.toLowerCase()
+            );
+
+            if (!native) continue;
+
+            const button = make('button', title, {
+                type: 'button',
+                class: 'gof-profile-action'
+            });
+
+            button.addEventListener('click', () => {
+                if (native.isConnected) native.click();
+            });
+
+            actions.append(button);
+        }
+
+        nameRow.append(actions);
+        details.append(nameRow);
+
+        if (data.friendCount) {
+            details.append(
+                make('div', data.friendCount, {
+                    class: 'gof-identity-friends'
+                })
+            );
+        }
+
+        if (data.bio) {
+            details.append(
+                make('div', data.bio, {
+                    class: 'gof-identity-bio'
+                })
+            );
+        }
+
+        details.append(buildTabs(tabs));
+        identity.append(picture, details);
+
+        mount(
+            identity,
+            data.identity.parentElement,
+            data.identity
+        );
+
+        mark(data.identity, 'data-gof-native-identity');
+        mark(data.identity, 'data-gof-native-control');
+        mark(tabs, 'data-gof-native-control');
+
+        updateActiveTabs(tabs);
+    }
+
+    function fallbackTabs(tabs) {
+        if (document.getElementById('gof-profile-tabs')) {
+            updateActiveTabs(tabs);
+            return;
+        }
+
+        mount(buildTabs(tabs), tabs.parentElement, tabs);
+        mark(tabs, 'data-gof-native-control');
+        updateActiveTabs(tabs);
+    }
+
+    function styleProfileSections(main, header) {
+        const headings = nativeElements(
+            main,
+            'h2,h3,[role="heading"]'
+        );
+
+        for (const heading of headings) {
+            if (header?.contains(heading)) continue;
 
             if (
-                el.contains(main) ||
-                main.contains(el) ||
-                el.contains(feed) ||
-                feed.contains(el) ||
-                el.contains(banner) ||
-                banner.contains(el)
-            ) {
-                continue;
-            }
+                !/^(intro|personal details|contact info|highlights|friends|photos|posts)$/i.test(
+                    text(heading)
+                )
+            ) continue;
 
-            const rect = el.getBoundingClientRect();
+            let el = heading.parentElement;
 
-            const shortcut = el.matches(selectors.sidebar);
+            for (let i = 0; el && el !== main && i < 7; i++) {
+                const r = rect(el);
 
-            const sideRail =
-                rect.width >= 150 &&
-                rect.width <= 450 &&
-                rect.height >= 100 &&
-                (
-                    rect.right <= window.innerWidth / 2 ||
-                    rect.left >= window.innerWidth / 2
-                );
+                if (
+                    r.width >= 150 &&
+                    r.width <= 500 &&
+                    r.height >= 40 &&
+                    el.querySelectorAll('h2').length <= 2
+                ) {
+                    mark(el, 'data-gof-profile-section');
+                    break;
+                }
 
-            if (shortcut || sideRail) {
-                mark(el, 'data-gof-native-rail');
+                el = el.parentElement;
             }
         }
     }
 
-    // ========================================
-    // 18. HOMEPAGE LAYOUT
-    // ========================================
+    function hideProfileDecorations(header, main) {
+        if (header) {
+            for (const el of nativeElements(header, buttons)) {
+                const t = buttonLabel(el);
 
-    function applyHomepage() {
-        const main = document.querySelector(selectors.main);
-        const banner = document.querySelector(selectors.banner);
-
-        if (!main || !banner) {
-            return;
+                if (
+                    /^add to story\b/i.test(t) ||
+                    /^share a thought/i.test(t)
+                ) {
+                    mark(el, 'data-gof-decoration');
+                }
+            }
         }
 
-        const feed =
-            main.querySelector(selectors.feed) ||
-            document.querySelector(selectors.feed) ||
-            main;
+        for (const el of nativeElements(main, buttons)) {
+            if (
+                !/create.*post|new post|write.*post/i.test(
+                    buttonLabel(el)
+                )
+            ) continue;
 
-        const composer = main.querySelector(selectors.composer);
+            const r = rect(el);
 
-        const hasContent =
-            composer ||
-            main.querySelector(selectors.comment) ||
-            main.querySelector('[role="article"]');
+            if (
+                r.width < 30 ||
+                r.width > 80 ||
+                r.height < 30 ||
+                r.height > 80 ||
+                innerWidth - r.right > 100 ||
+                innerHeight - r.bottom > 100
+            ) continue;
 
-        if (!hasContent) {
-            return;
+            let parent = el;
+
+            for (let i = 0; parent && i < 6; i++) {
+                if (getComputedStyle(parent).position === 'fixed') {
+                    mark(el, 'data-gof-decoration');
+                    break;
+                }
+
+                parent = parent.parentElement;
+            }
         }
+    }
 
-        profile = detectProfile();
+    // PROFILE ENGINE
+
+    function applyProfile(main, tabs) {
+        mark(root, 'data-gof-profile');
 
         createHeader();
-        createSidebars();
+        hideNativeNavigation(main);
 
-        mark(root, 'data-gof-home');
-        mark(feed, 'data-gof-feed');
-        mark(banner, 'data-gof-banner');
+        const header = findProfileHeader(main, tabs);
 
-        hideNativeRails(main, feed, banner);
-
-        if (composer) {
-            createPublisher(composer);
-        }
-
-        stylePosts(main);
-    }
-
-    // ========================================
-    // 19. GLOBAL THEME ENGINE
-    // ========================================
-
-    function apply() {
-        if (!enabled) {
+        if (!header) {
+            fallbackTabs(tabs);
             return;
         }
+
+        const cover = findCover(header);
+        const identity = findIdentity(header, tabs, cover);
+
+        styleProfileBackground(header, main, cover);
+        styleCover(header, cover, tabs);
+
+        if (identity) {
+            createIdentity(identity, tabs);
+        } else {
+            fallbackTabs(tabs);
+        }
+
+        const composer = findComposer(main, header);
+
+        if (composer) {
+            createPublisher(composer, false);
+        }
+
+        styleProfileSections(main, header);
+        hideProfileDecorations(header, main);
+        updateActiveTabs(tabs);
+    }
+
+    // NEWS FEED ENGINE
+
+    function applyHomepage(main) {
+        mark(root, 'data-gof-home');
+
+        createHeader();
+        hideNativeNavigation(main);
+        createSidebars();
+
+        const rails = nativeElements(
+            document,
+            '[role="navigation"][aria-label^="Shortcut" i],' +
+            '[role="complementary"]'
+        );
+
+        for (const rail of rails) {
+            if (
+                !rail.contains(main) &&
+                !main.contains(rail) &&
+                !rail.closest(dialogs)
+            ) {
+                mark(rail, 'data-gof-native-rail');
+            }
+        }
+
+        const feed = main.querySelector('[role="feed"]');
+
+        if (feed) {
+            mark(feed, 'data-gof-feed');
+        }
+
+        const composer = findComposer(main);
+
+        if (composer) {
+            createPublisher(composer, true);
+        }
+    }
+
+    // MAIN ENGINE
+
+    let previousMain = null;
+    let previousMode = '';
+
+    function apply() {
+        if (!enabled) return;
+
+        const main = document.querySelector('[role="main"]');
+
+        if (!main) return;
+
+        const home = isHomepage();
+        const tabs = home ? null : findProfileTabs(main);
+
+        const mode = home
+            ? 'home'
+            : tabs ? 'profile' : 'other';
+
+        if (
+            previousMain &&
+            (
+                previousMain !== main ||
+                previousMode !== mode
+            )
+        ) {
+            clearAll();
+        }
+
+        previousMain = main;
+        previousMode = mode;
 
         mark(root, 'data-gof-active');
 
-        const dialogs = updateDialogs();
-
-        if (isHomepage()) {
-            applyHomepage();
-        } else {
-            /*
-             * Facebook may change the URL while
-             * displaying comments over the homepage.
-             *
-             * Preserve the classic theme and
-             * existing layout during the dialog.
-             */
-
-            if (
-                dialogs.length === 0 &&
-                root.hasAttribute('data-gof-home')
-            ) {
-                clearHomepage();
-            }
-
-            const main = document.querySelector(selectors.main);
-
-            if (main) {
-                stylePosts(main);
-                styleComments(main);
-            }
+        if (home) {
+            applyHomepage(main);
+        } else if (tabs) {
+            applyProfile(main, tabs);
         }
 
-        for (const el of owned) {
-            if (!el.isConnected) {
-                owned.delete(el);
-            }
-        }
+        stylePosts(main);
+        updateDialogs();
     }
 
-    // ========================================
-    // 20. DYNAMIC PAGE MANAGEMENT
-    // ========================================
-
     function schedule(delay = 200) {
-        if (!enabled || timer !== null) {
-            return;
-        }
+        clearTimeout(timer);
+
+        if (!enabled) return;
 
         timer = setTimeout(() => {
-            timer = null;
-
             try {
                 apply();
             } catch (error) {
-                console.warn(
-                    '[Good Old Facebook] Update failed:',
-                    error
-                );
+                console.warn('[Good Old Facebook]', error);
             }
         }, delay);
     }
 
-    const style = make('style', css, {
-        id: 'gof-style'
-    });
+    // FACEBOOK SPA NAVIGATION
 
-    document.getElementById('gof-style')?.remove();
-    document.head.append(style);
+    function checkURL() {
+        if (location.href === lastURL) return;
+
+        lastURL = location.href;
+
+        clearAll();
+
+        previousMain = null;
+        previousMode = '';
+
+        schedule(50);
+    }
 
     const observer = new MutationObserver(records => {
-        if (!enabled) {
-            return;
-        }
+        if (!enabled) return;
 
         const relevant = records.some(record => {
             const target = record.target.nodeType === 1
                 ? record.target
                 : record.target.parentElement;
 
-            return !isOwned(target);
+            if (!target || isOwned(target)) return false;
+
+            if (record.type === 'childList') {
+                const changed = [
+                    ...record.addedNodes,
+                    ...record.removedNodes
+                ];
+
+                if (
+                    changed.length &&
+                    changed.every(node =>
+                        node.nodeType === 1 &&
+                        isOwned(node)
+                    )
+                ) {
+                    return false;
+                }
+            }
+
+            return true;
         });
 
-        if (relevant) {
-            schedule();
-        }
+        if (relevant) schedule();
     });
 
     observer.observe(document.body, {
@@ -2305,63 +2567,33 @@
         subtree: true,
         characterData: true,
         attributes: true,
-
         attributeFilter: [
             'aria-label',
+            'aria-selected',
+            'aria-current',
             'aria-pressed',
-            'aria-expanded',
-            'aria-hidden',
             'aria-modal',
             'role'
         ]
     });
 
-    /* Navigation recovery */
-
-    setInterval(() => {
-        if (!enabled) {
-            return;
-        }
-
-        if (lastURL !== location.href) {
-            lastURL = location.href;
-            schedule(50);
-        }
-    }, 350);
-
-    /* Recovery for dynamically loaded posts */
+    setInterval(checkURL, 350);
 
     setInterval(() => {
         if (enabled && !document.hidden) {
-            schedule();
+            schedule(50);
         }
     }, 1500);
 
-    window.addEventListener('popstate', () => {
-        schedule(50);
-    });
+    window.addEventListener('popstate', checkURL);
 
     window.addEventListener('resize', () => {
         schedule();
     });
 
-    window.addEventListener('scroll', () => {
-        schedule();
-    }, {
-        passive: true
-    });
+    // CLASSIC / MODERN VIEW TOGGLE
 
-    document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) {
-            schedule(50);
-        }
-    });
-
-    // ========================================
-    // 21. HIDDEN MODERN VIEW FALLBACK
-    // ========================================
-
-    window.addEventListener('keydown', event => {
+    document.addEventListener('keydown', event => {
         if (
             event.altKey &&
             event.shiftKey &&
@@ -2372,31 +2604,51 @@
             enabled = !enabled;
 
             if (enabled) {
+                previousMain = null;
+                previousMode = '';
                 schedule(0);
             } else {
-                if (timer !== null) {
-                    clearTimeout(timer);
-                    timer = null;
-                }
-
+                clearTimeout(timer);
                 clearAll();
             }
-
-            console.info(
-                '[Good Old Facebook] ' +
-                (enabled ? 'Classic view' : 'Modern view')
-            );
         }
     });
-
-    // ========================================
-    // 22. INITIALISATION
-    // ========================================
 
     schedule(0);
 
     console.info(
-        '[Good Old Facebook] v0.4.0 loaded'
+        '[Good Old Facebook] v0.5.0-alpha.3 loaded'
     );
+})();
 
+// Alpha 3.1 - News Feed layout correction
+(() => {
+    'use strict';
+
+    const style = document.createElement('style');
+
+    style.textContent = `
+        html[data-gof-home] [role="main"] {
+            width: 100% !important;
+            max-width: 540px !important;
+            min-width: 0 !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            box-sizing: border-box !important;
+        }
+
+        html[data-gof-home] [role="feed"],
+        html[data-gof-home] [data-gof-feed],
+        html[data-gof-home] #gof-publisher,
+        html[data-gof-home] #gof-feed-heading {
+            width: 100% !important;
+            max-width: 540px !important;
+            min-width: 0 !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+            box-sizing: border-box !important;
+        }
+    `;
+
+    document.head.appendChild(style);
 })();
