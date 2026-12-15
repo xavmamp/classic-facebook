@@ -1,518 +1,532 @@
-// ==UserScript==
-// @name         Classic Facebook (2010)
-// @namespace    https://github.com/classic-facebook
-// @version      0.1.0
-// @description  Restores a classic 2010-style Facebook look and adds Pokes shortcuts. Client-side CSS/DOM only.
+
+ // ==UserScript==
+// @name         Good Old Facebook (2010)
+// @namespace    https://github.com/xavmamp/classic-facebook
+// @version      0.2.0
+// @description  Restore the classic 2010 Facebook experience.
 // @match        https://www.facebook.com/*
-// @run-at       document-start
+// @run-at       document-idle
 // @grant        none
 // ==/UserScript==
 
-(function () {
+(() => {
     'use strict';
 
-    /* ------------------------------------------------------------------ *
-     * 1. CONFIG: patch selectors here when Facebook changes its markup.
-     * ------------------------------------------------------------------ */
-    const SELECTORS = {
-        banner: 'div[role="banner"]',
-        navigation: 'div[role="navigation"]',
-        main: 'div[role="main"]',
-        article: 'div[role="article"]',
-        complementary: '[role="complementary"]',
-        dialog: '[role="dialog"]',
-        photoLink: ':is(a[href*="/photo"], a[href*="fbid="]):has(img)',
-        photoWrapper: ':is(:has(> a[href*="/photo"] img), :has(> div > a[href*="/photo"] img), :has(> a[href*="fbid="] img), :has(> div > a[href*="fbid="] img))',
-        photoImage: 'img',
-        // Non-icon photo/video elements inside post attachments (excludes 16/18px reaction emojis).
-        articleMediaContainer: 'div:has(img:not([height="16"]):not([height="18"]):not([width="16"]):not([width="18"]), video):not(:has([role="article"], h2, h3, h4, form, [role="textbox"]))',
-        articleMediaLink: 'a:has(img:not([height="16"]):not([height="18"]):not([width="16"]):not([width="18"]), video)',
-        articleMediaElement: ':is(img:not([height="16"]):not([height="18"]):not([width="16"]):not([width="18"]), video)',
-        // Profile Friends/Photos cards work on both vanity paths (/friends) and profile.php?id=... (sk=friends).
-        friendsCard: 'div:has(:is(a[href*="/friends"], a[href*="sk=friends"])):not(:has([role="article"], [role="tablist"], h1, a[href*="/photo"], a[href*="sk=photos"]))',
-        photosCard: 'div:has(:is(a[href*="/photos"], a[href*="sk=photos"])):not(:has([role="article"], [role="tablist"], h1, a[href*="/friends"], a[href*="sk=friends"]))',
-        friendsPhotoLink: 'a:has(img)',
-        // Avoid nested :has() here so browsers accept the selector.
-        friendsPhotoWrapper: ':is(:has(> a img), :has(> div > a img))',
-        // Reels carousel cards use /reel/ links wrapping img or video elements.
-        reelLink: 'a[href*="/reel"]:has(img, video)',
-        reelWrapper: ':is(:has(> a[href*="/reel"] img), :has(> a[href*="/reel"] video), :has(> div > a[href*="/reel"] img), :has(> div > a[href*="/reel"] video))',
-        // Story photos use a story link and nested HTML-image clipping wrappers.
-        storyPhotoLink: 'a[href*="/stories/"]:has(img)',
-        storyPhotoWrapper: 'div:has(img)',
-        // Profile cover photo: Level 2 holds the ambient dark backdrop + Level 1 (max-width: 1250px) + Level 0 (inner frame).
-        coverPhotoImg: 'img[data-imgperflogname="profileCoverPhoto"]',
-        coverBackdropSection: 'div:has(> div > div > a img[data-imgperflogname="profileCoverPhoto"])',
-        coverCenteredContainer: 'div:has(> div > a img[data-imgperflogname="profileCoverPhoto"])',
-        coverInnerFrame: 'div:has(> a img[data-imgperflogname="profileCoverPhoto"])',
-        // Labeled buttons and icon-less composer triggers outside feed articles.
-        labeledButton: ':is(div[role="button"], a[role="button"]):has(span):not(:has(img, a))',
-        composerTrigger: 'div[role="button"]:has(span):not(:has(img, svg, i, a))',
-        // Post/comment modals contain comment permalinks or article content; avoid generic modals/chat.
-        postDialog: '[role="dialog"]:has(a[href*="comment_id="], [role="article"])',
-        // Facebook renders comments as div[role="article"][aria-label] containing a comment_id link.
-        commentArticle: ':is(div[role="article"], article)[aria-label]:has(a[href*="comment_id="]):not(:has([role="article"], article))',
-        commentBubble: 'div:has([dir="auto"])',
-        commentForm: 'form:has([role="textbox"][contenteditable="true"])',
-        commentEditor: '[role="textbox"][contenteditable="true"]',
-        excludedOverlayDescendants: 'dialog *, [role="dialog"] *, [aria-modal="true"] *, [role="complementary"] *',
-        heading: 'h1',
-        searchInput: 'input[type="search"]',
-        searchLabel: 'label:has(input[type="search"])',
-        // Links used as a "template" to clone for the left-rail Pokes entry.
-        navTemplateLinks: [
-            'a[href*="/friends"]',
-            'a[href*="/groups"]',
-            'a[href*="/watch"]',
-            'a[href*="/marketplace"]',
-        ],
-    };
+    const root = document.documentElement;
+    let enabled = true;
+    let timer;
+    let observer;
 
-    const CONFIG = {
-        pokesUrl: 'https://www.facebook.com/pokes',
-        pollMs: 500,        // href polling fallback
-        debounceMs: 150,    // MutationObserver debounce
-        // First path segments that are NOT profile pages.
-        reservedPaths: [
-            '', 'home.php', 'friends', 'groups', 'watch', 'marketplace', 'gaming',
-            'events', 'pages', 'pokes', 'messages', 'notifications', 'bookmarks',
-            'settings', 'search', 'reel', 'reels', 'stories', 'photo', 'photos',
-            'video', 'videos', 'permalink.php', 'story.php', 'login', 'help',
-            'saved', 'memories', 'ads', 'business', 'fundraisers', 'groups',
-        ],
-    };
+    const owned = new Set();
 
-    // Every injected element carries data-cf="<name>" so we never duplicate.
-    const MARK = 'data-cf';
-    const marked = (name) => `[${MARK}="${name}"]`;
+    // ========================================
+    // 1. CLASSIC FACEBOOK STYLES
+    // ========================================
 
-    /* ------------------------------------------------------------------ *
-     * 2. THEME: base classic CSS (custom properties).
-     * ------------------------------------------------------------------ */
-    const CSS = `
-    :root {
-      --cf-blue: #3b5998;
-      --cf-blue-dark: #29447e;
-      --cf-bg: #e9ebee;
-      --cf-border: #dddfe2;
-      --cf-border-strong: #bdc7d8;
-      --cf-text: #1c1e21;
-      --cf-link: #3b5998;
-      --cf-search-border: #29487d;
-      --cf-photo-radius: 0px;
-      --cf-comment-bg: #f0f2f5;
-      --cf-comment-divider: #d8dfe8;
-      --cf-font: "lucida grande", tahoma, verdana, arial, sans-serif;
-    }
+    const css = `
 
-    html[data-cf-on] body { background: var(--cf-bg) !important; }
+        html[data-gof-home] body {
+            background: #ffffff !important;
+        }
 
-    html[data-cf-on] ${SELECTORS.main},
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article},
-    html[data-cf-on] ${SELECTORS.complementary},
-    html[data-cf-on] ${SELECTORS.postDialog},
-    html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}),
-    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchLabel},
-    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchInput} {
-      --font-family-default: var(--cf-font) !important;
-      font-family: var(--cf-font) !important;
-    }
+        html[data-gof-home] [role="main"] {
+            --wash: #ffffff;
+            --web-wash: #ffffff;
+            --card-background: #ffffff;
+            --primary-text: #333333;
+            --secondary-text: #666666;
+            --comment-background: #eceff5;
+            --blue-link: #3b5998;
+            --card-corner-radius: 0px;
+            --media-corner-radius: 0px;
+            --font-family-default: Tahoma, Arial, sans-serif;
 
-    /* Override Facebook's dark-mode tokens on page landmarks and post/comment dialogs. */
-    html[data-cf-on] ${SELECTORS.main},
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article},
-    html[data-cf-on] ${SELECTORS.complementary},
-    html[data-cf-on] ${SELECTORS.postDialog},
-    html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}) {
-      --wash: var(--cf-bg) !important;
-      --web-wash: var(--cf-bg) !important;
-      --primary-text: var(--cf-text) !important;
-      --secondary-text: #606770 !important;
-      --placeholder-text: #606770 !important;
-      --primary-icon: var(--cf-text) !important;
-      --secondary-icon: #606770 !important;
-      --blue-link: var(--cf-link) !important;
-      --accent: var(--cf-link) !important;
-      --card-background: #fff !important;
-      --card-background-flat: #fff !important;
-      --surface-background: #fff !important;
-      --popover-background: #fff !important;
-      --comment-background: var(--cf-comment-bg) !important;
-      --input-background: #fff !important;
-      --divider: var(--cf-border) !important;
-      --primary-button-background: #5b74a8 !important;
-      --primary-button-text: #fff !important;
-      --secondary-button-background: #f5f6f7 !important;
-      --secondary-button-background-floating: #f5f6f7 !important;
-      --secondary-button-text: #333 !important;
-      --primary-deemphasized-button-background: #edeff4 !important;
-      --primary-deemphasized-button-text: var(--cf-link) !important;
-      --hover-overlay: rgba(59, 89, 152, 0.08) !important;
-      --press-overlay: rgba(59, 89, 152, 0.14) !important;
-      --shadow-1: none !important;
-      --shadow-2: none !important;
-      --button-corner-radius: 2px !important;
-      color: var(--primary-text) !important;
-    }
+            font-family: Tahoma, Arial, sans-serif !important;
+        }
 
-    html[data-cf-on] ${SELECTORS.postDialog} {
-      --card-corner-radius: 0px !important;
-      --card-small-corner-radius: 0px !important;
-      --input-bar-corner-radius: 0px !important;
-      background-color: var(--card-background) !important;
-      border-radius: 0 !important;
-      box-shadow: inset 0 0 0 1px var(--cf-border) !important;
-    }
+        /* News Feed */
 
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article} {
-      background: var(--card-background) !important;
-      border-radius: 0 !important;
-      box-shadow: inset 0 0 0 1px var(--cf-border-strong);
-    }
-    html[data-cf-on] ${SELECTORS.main},
-    html[data-cf-on] ${SELECTORS.complementary} {
-      background: var(--web-wash) !important;
-    }
-    html[data-cf-on] ${SELECTORS.main},
-    html[data-cf-on] ${SELECTORS.complementary} {
-      --card-corner-radius: 0px !important;
-      --card-small-corner-radius: 0px !important;
-      --input-bar-corner-radius: 0px !important;
-      --media-corner-radius: var(--cf-photo-radius) !important;
-      --media-small-corner-radius: var(--cf-photo-radius) !important;
-      --media-large-corner-radius: var(--cf-photo-radius) !important;
-      --image-corner-radius: var(--cf-photo-radius) !important;
-    }
-    html[data-cf-on] ${SELECTORS.main} {
-      --nav-bar-background: #fff !important;
-    }
-    html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}) {
-      background: var(--surface-background) !important;
-    }
-    html[data-cf-on] ${SELECTORS.navigation}:not(${SELECTORS.banner} ${SELECTORS.navigation}):not(${SELECTORS.dialog} ${SELECTORS.navigation}) :is(a, [role="button"]) {
-      border-radius: 0 !important;
-    }
+        html[data-gof-home] [data-gof-feed] {
+            width: 100% !important;
+            max-width: 540px !important;
+            margin-inline: auto !important;
+            min-width: 0 !important;
+        }
 
-    /* Classic square buttons and sharp white composer boxes ("What's on your mind?"). */
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.labeledButton}:not(${SELECTORS.excludedOverlayDescendants}) {
-      border-radius: 2px !important;
-      font-family: var(--cf-font) !important;
-    }
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.composerTrigger}:not(${SELECTORS.article} *):not(${SELECTORS.excludedOverlayDescendants}) {
-      background-color: #fff !important;
-      color: #606770 !important;
-      border-radius: 0 !important;
-      box-shadow: inset 0 0 0 1px var(--cf-border-strong) !important;
-    }
+        html[data-gof-home] [data-gof-feed] [role="article"] {
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            border-bottom: 1px solid #d8dfea !important;
+            background: #ffffff !important;
+        }
 
-    /* Only ordinary HTML photos/videos in posts, Friends, and Photos; SVG avatar masks stay circular. */
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoWrapper}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoLink}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoLink}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photoLink}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.photoImage}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article} ${SELECTORS.articleMediaContainer}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article} ${SELECTORS.articleMediaLink}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.article} ${SELECTORS.articleMediaElement}:not(${SELECTORS.excludedOverlayDescendants}) {
-      --media-corner-radius: var(--cf-photo-radius) !important;
-      --media-small-corner-radius: var(--cf-photo-radius) !important;
-      --media-large-corner-radius: var(--cf-photo-radius) !important;
-      --image-corner-radius: var(--cf-photo-radius) !important;
-      border-radius: var(--cf-photo-radius) !important;
-    }
+        html[data-gof-home] [data-gof-feed] img {
+            border-radius: 0 !important;
+        }
 
-    /* Profile Friends & Photos cards (covers both vanity URLs and profile.php?id=...). */
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img):not(:has(a[href*="/friends"], a[href*="sk=friends"])),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoWrapper},
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink},
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink} div:has(img),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.friendsCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink} ${SELECTORS.photoImage},
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photosCard}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img):not(:has(a[href*="/photos"], a[href*="sk=photos"])),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photosCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink},
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.photosCard}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.friendsPhotoLink} ${SELECTORS.photoImage},
-    html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoWrapper}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img),
-    html[data-cf-on][data-cf-route*="/friends"] ${SELECTORS.main} ${SELECTORS.friendsPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.photoImage}:not(${SELECTORS.excludedOverlayDescendants}) {
-      --media-corner-radius: var(--cf-photo-radius) !important;
-      --media-small-corner-radius: var(--cf-photo-radius) !important;
-      --media-large-corner-radius: var(--cf-photo-radius) !important;
-      --image-corner-radius: var(--cf-photo-radius) !important;
-      border-radius: var(--cf-photo-radius) !important;
-    }
+        html[data-gof-home] [data-gof-feed] [dir="auto"] {
+            font-family: Tahoma, Arial, sans-serif !important;
+        }
 
-    /* Classic profile cover: white side wings, feed-aligned 16px inset, and classic 1px vertical borders. */
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverBackdropSection},
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverBackdropSection} > div:not(:has(${SELECTORS.coverPhotoImg})) {
-      background: #fff !important;
-      background-image: none !important;
-    }
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverBackdropSection} > div:not(:has(${SELECTORS.coverPhotoImg})) * {
-      opacity: 0 !important;
-      visibility: hidden !important;
-      pointer-events: none !important;
-    }
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverCenteredContainer} {
-      box-sizing: border-box !important;
-      padding-left: 16px !important;
-      padding-right: 16px !important;
-      background: #fff !important;
-    }
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverInnerFrame} {
-      box-sizing: border-box !important;
-      border-left: 1px solid var(--cf-border-strong) !important;
-      border-right: 1px solid var(--cf-border-strong) !important;
-      border-radius: 0 !important;
-    }
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverInnerFrame} a,
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.coverPhotoImg} {
-      border-radius: 0 !important;
-    }
-    /* Leave SVG avatar masks alone; only square wrappers containing HTML photos. */
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.storyPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.storyPhotoLink}:not(${SELECTORS.excludedOverlayDescendants}) ${SELECTORS.storyPhotoWrapper}:not(${SELECTORS.excludedOverlayDescendants}) {
-      border-radius: var(--cf-photo-radius) !important;
-    }
+        /* Hide modern navigation */
 
-    /* Square Reel carousel cards and their media wrappers in the feed and profiles. */
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.reelWrapper}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.reelLink}:not(${SELECTORS.excludedOverlayDescendants}),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.reelLink}:not(${SELECTORS.excludedOverlayDescendants}) div:has(img, video),
-    html[data-cf-on] ${SELECTORS.main} ${SELECTORS.reelLink}:not(${SELECTORS.excludedOverlayDescendants}) :is(img, video) {
-      --media-corner-radius: var(--cf-photo-radius) !important;
-      --media-small-corner-radius: var(--cf-photo-radius) !important;
-      --media-large-corner-radius: var(--cf-photo-radius) !important;
-      --image-corner-radius: var(--cf-photo-radius) !important;
-      border-radius: var(--cf-photo-radius) !important;
-    }
+        html[data-gof-home] [data-gof-banner] {
+            visibility: hidden !important;
+        }
 
-    /* Style comment rows and bubbles across feed posts, post dialogs, and photo sidebars. */
-    html[data-cf-on] :is(${SELECTORS.main}, ${SELECTORS.complementary}, ${SELECTORS.postDialog}) ${SELECTORS.commentArticle} {
-      --primary-text: var(--cf-text) !important;
-      --secondary-text: #606770 !important;
-      --comment-background: var(--cf-comment-bg) !important;
-      font-family: var(--cf-font) !important;
-      color: var(--cf-text) !important;
-      background-color: var(--cf-comment-bg) !important;
-      border-radius: 0 !important;
-      box-shadow: inset 0 -1px 0 var(--cf-comment-divider) !important;
-    }
-    html[data-cf-on] :is(${SELECTORS.main}, ${SELECTORS.complementary}, ${SELECTORS.postDialog}) ${SELECTORS.commentArticle} ${SELECTORS.commentBubble} {
-      --comment-background: var(--cf-comment-bg) !important;
-      font-family: var(--cf-font) !important;
-      border-radius: 0 !important;
-    }
+        #gof-header,
+        #gof-left,
+        #gof-right {
+            box-sizing: border-box;
+            font: 11px Tahoma, Arial, sans-serif;
+            color: #333333;
+        }
 
-    /* Keep the editable composer intact while applying classic square light-mode styling. */
-    html[data-cf-on] :is(${SELECTORS.main}, ${SELECTORS.complementary}, ${SELECTORS.postDialog}) ${SELECTORS.commentForm},
-    html[data-cf-on] :is(${SELECTORS.main}, ${SELECTORS.complementary}, ${SELECTORS.postDialog}) ${SELECTORS.commentForm} div:has(${SELECTORS.commentEditor}),
-    html[data-cf-on] :is(${SELECTORS.main}, ${SELECTORS.complementary}, ${SELECTORS.postDialog}) ${SELECTORS.commentForm} ${SELECTORS.commentEditor} {
-      --primary-text: var(--cf-text) !important;
-      --secondary-text: #606770 !important;
-      --placeholder-text: #606770 !important;
-      --comment-background: var(--cf-comment-bg) !important;
-      --input-background: var(--cf-comment-bg) !important;
-      font-family: var(--cf-font) !important;
-      color: var(--cf-text) !important;
-      background-color: var(--cf-comment-bg) !important;
-      border-radius: 0 !important;
-    }
+        /* Classic blue navigation bar */
 
-    /* The navigation child supplies the visible banner height on the home page. */
-    html[data-cf-on] ${SELECTORS.banner},
-    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.navigation} {
-      background-color: var(--cf-blue) !important;
-      box-shadow: inset 0 -1px 0 var(--cf-blue-dark) !important;
-    }
+        #gof-header {
+            position: fixed;
+            inset: 0 0 auto;
+            height: 42px;
+            background: #3b5998;
+            border-bottom: 1px solid #29447e;
+            z-index: 1000;
+        }
 
-    /* Target only the semantic search field within the existing banner. */
-    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchLabel} {
-      --primary-text: #1c1e21 !important;
-      --secondary-text: #606770 !important;
-      --primary-icon: #1c1e21 !important;
-      --secondary-icon: #606770 !important;
-      color: #1c1e21 !important;
-      background: #fff !important;
-      border-radius: 0 !important;
-    }
-    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchInput} {
-      color: #1c1e21;
-      background: #fff;
-      border-radius: 0;
-      box-shadow: inset 0 0 0 1px var(--cf-search-border);
-    }
-    html[data-cf-on] ${SELECTORS.banner} ${SELECTORS.searchInput}:focus {
-      outline: 2px solid #8ab4f8;
-      outline-offset: 1px;
-    }
+        #gof-header-inner {
+            max-width: 980px;
+            margin: auto;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 0 8px;
+            box-sizing: border-box;
+        }
 
-    /* Injected Poke button (profile header) */
-    ${marked('poke-btn')} {
-      display: inline-block;
-      margin-left: 12px;
-      padding: 3px 10px;
-      font-size: 11px;
-      font-weight: bold;
-      line-height: 16px;
-      color: #333 !important;
-      background: linear-gradient(#fafafa, #ddd);
-      border: 1px solid #999;
-      border-bottom-color: #888;
-      border-radius: 2px;
-      text-decoration: none !important;
-      vertical-align: middle;
-      cursor: pointer;
-    }
-    ${marked('poke-btn')}:hover { background: linear-gradient(#fff, #e6e6e6); }
-    ${marked('poke-btn')}:active { background: #ccc; }
-    ${marked('poke-btn')}:focus-visible {
-      outline: 2px solid var(--cf-link);
-      outline-offset: 2px;
-    }
-  `;
+        #gof-header a {
+            color: #ffffff;
+            text-decoration: none;
+            font-weight: bold;
+        }
 
-    function injectStyle() {
-        if (document.querySelector(marked('style'))) return;
-        const style = document.createElement('style');
-        style.setAttribute(MARK, 'style');
-        style.textContent = CSS;
-        (document.head || document.documentElement).appendChild(style);
-        document.documentElement.setAttribute('data-cf-on', '1');
-    }
+        #gof-header a:hover {
+            text-decoration: underline;
+        }
 
-    /* ------------------------------------------------------------------ *
-     * 3. FEATURES: each one must be idempotent.
-     * ------------------------------------------------------------------ */
+        #gof-logo {
+            font: bold 27px Arial, sans-serif;
+            letter-spacing: -1.5px;
+        }
 
-    // Left-rail "Pokes" shortcut: clones an existing nav row so it matches.
-    function injectPokesNav() {
-        if (document.querySelector(marked('pokes-nav'))) return;
+        #gof-header form {
+            display: flex;
+            flex: 1;
+            max-width: 320px;
+        }
 
-        const rails = [...document.querySelectorAll(SELECTORS.navigation)]
-            .filter((nav) => !nav.closest(SELECTORS.banner));
+        #gof-header input {
+            width: 100%;
+            min-width: 0;
+            height: 24px;
+            border: 1px solid #29447e;
+            border-radius: 0;
+            background: #ffffff;
+            color: #333333;
+            padding: 2px 6px;
+            font: 12px Tahoma, Arial, sans-serif;
+        }
 
-        for (const rail of rails) {
-            let anchor = null;
-            for (const sel of SELECTORS.navTemplateLinks) {
-                anchor = rail.querySelector(sel);
-                if (anchor) break;
-            }
-            if (!anchor) continue;
+        #gof-header button {
+            font: 11px Tahoma, Arial, sans-serif;
+            cursor: pointer;
+        }
 
-            // Prefer cloning the whole list row; fall back to the link itself.
-            const row = anchor.closest('li') || anchor;
-            const clone = row.cloneNode(true);
-            clone.setAttribute(MARK, 'pokes-nav');
+        #gof-header .gof-spacer {
+            flex: 1;
+        }
 
-            const link = clone.matches('a') ? clone : clone.querySelector('a');
-            if (!link) continue;
-            link.setAttribute('href', CONFIG.pokesUrl);
-            link.removeAttribute('aria-current');
+        /* Classic sidebars */
 
-            // Replace the label with "Pokes" (deepest text-bearing span).
-            const spans = [...link.querySelectorAll('span')]
-                .filter((s) => s.children.length === 0 && s.textContent.trim());
-            if (spans.length) spans[spans.length - 1].textContent = 'Pokes';
-            else link.textContent = 'Pokes';
+        #gof-left,
+        #gof-right {
+            position: fixed;
+            top: 66px;
+            background: #ffffff;
+            z-index: 20;
+            max-height: calc(100vh - 80px);
+            overflow: auto;
+        }
 
-            // Swap the icon for a simple glyph.
-            const icon = link.querySelector('svg, img, i');
-            if (icon) {
-                const glyph = document.createElement('span');
-                glyph.textContent = '\u{1F449}';
-                glyph.style.cssText = 'display:inline-block;width:36px;text-align:center;font-size:20px;';
-                icon.replaceWith(glyph);
+        #gof-left {
+            left: calc(50% - 490px);
+            width: 170px;
+        }
+
+        #gof-right {
+            left: calc(50% + 285px);
+            width: 205px;
+            border-left: 1px solid #dddddd;
+            padding-left: 12px;
+        }
+
+        #gof-left a,
+        #gof-right a {
+            display: block;
+            color: #3b5998;
+            text-decoration: none;
+            padding: 5px 7px;
+        }
+
+        #gof-left a:hover,
+        #gof-right a:hover {
+            background: #eceff5;
+            text-decoration: underline;
+        }
+
+        .gof-heading {
+            background: #f2f2f2;
+            border-top: 1px solid #e2e2e2;
+            padding: 5px 7px;
+            font-weight: bold;
+            margin: 10px 0 4px;
+        }
+
+        html[data-gof-home] [data-gof-native-rail] {
+            visibility: hidden !important;
+        }
+
+        /* Smaller screens */
+
+        @media (max-width: 1050px) {
+
+            #gof-left,
+            #gof-right {
+                display: none !important;
             }
 
-            row.parentNode.insertBefore(clone, row.nextSibling);
-            return;
+            html[data-gof-home] [data-gof-native-rail] {
+                visibility: visible !important;
+            }
+        }
+    `;
+
+    // ========================================
+    // 2. DOM UTILITIES
+    // ========================================
+
+    function make(tag, text, attrs = {}) {
+        const el = document.createElement(tag);
+
+        if (text) {
+            el.textContent = text;
+        }
+
+        for (const [key, value] of Object.entries(attrs)) {
+            el.setAttribute(key, value);
+        }
+
+        return el;
+    }
+
+    function link(text, href) {
+        return make('a', text, { href });
+    }
+
+    function mount(el) {
+        document.body.append(el);
+        owned.add(el);
+
+        return el;
+    }
+
+    function clear() {
+        root.removeAttribute('data-gof-home');
+
+        for (const el of owned) {
+            el.remove();
+        }
+
+        owned.clear();
+
+        document.querySelectorAll(
+            '[data-gof-feed], ' +
+            '[data-gof-banner], ' +
+            '[data-gof-native-rail]'
+        ).forEach(el => {
+
+            for (const name of [
+                'data-gof-feed',
+                'data-gof-banner',
+                'data-gof-native-rail'
+            ]) {
+                el.removeAttribute(name);
+            }
+        });
+    }
+
+    function section(parent, title, links) {
+
+        parent.append(
+            make('div', title, {
+                class: 'gof-heading'
+            })
+        );
+
+        for (const [label, url] of links) {
+            parent.append(link(label, url));
         }
     }
 
-    // Is the current URL a profile page? (vanity name or profile.php?id=)
-    function isProfileRoute() {
-        const { pathname, search } = location;
-        if (pathname === '/profile.php' && /[?&]id=\d+/.test(search)) return true;
-        const first = pathname.split('/').filter(Boolean)[0] || '';
-        if (!first || first === 'profile.php') return false;
-        return !CONFIG.reservedPaths.includes(first.toLowerCase());
+    // ========================================
+    // 3. CLASSIC NAVIGATION BAR
+    // ========================================
+
+    function header() {
+
+        const bar = make('header', '', {
+            id: 'gof-header'
+        });
+
+        const inner = make('div', '', {
+            id: 'gof-header-inner'
+        });
+
+        const logo = link('facebook', '/');
+        logo.id = 'gof-logo';
+
+        const form = make('form', '', {
+            action: '/search/top/',
+            method: 'get'
+        });
+
+        form.append(
+            make('input', '', {
+                name: 'q',
+                placeholder: 'Search',
+                type: 'search',
+                'aria-label': 'Search Facebook',
+                required: ''
+            }),
+
+            make('button', 'Search', {
+                type: 'submit'
+            })
+        );
+
+        const toggle = make('button', 'Modern view', {
+            type: 'button'
+        });
+
+        toggle.addEventListener('click', () => {
+            enabled = false;
+            clear();
+        });
+
+        inner.append(
+            logo,
+            link('Friends', '/friends/'),
+            link('Messages', '/messages/'),
+            link('Notifications', '/notifications/'),
+            form,
+
+            make('span', '', {
+                class: 'gof-spacer'
+            }),
+
+            link('Home', '/'),
+            link('Profile', '/me/'),
+            link('Account', '/settings/'),
+            toggle
+        );
+
+        bar.append(inner);
+
+        return mount(bar);
     }
 
-    // Profile header "Poke" button, placed next to the name heading.
-    function injectProfilePoke() {
-        const existing = document.querySelector(marked('poke-btn'));
-        if (!isProfileRoute()) {
-            if (existing) existing.remove(); // left the profile via SPA nav
+    // ========================================
+    // 4. CLASSIC SIDEBARS AND POKES
+    // ========================================
+
+    function rails() {
+
+        const left = make('aside', '', {
+            id: 'gof-left',
+            'aria-label': 'Classic navigation'
+        });
+
+        section(left, 'Favorites', [
+            ['News Feed', '/'],
+            ['Messages', '/messages/'],
+            ['Events', '/events/'],
+            ['Friends', '/friends/']
+        ]);
+
+        section(left, 'Applications', [
+            ['Photos', '/me/photos/'],
+            ['Groups', '/groups/'],
+            ['Pokes', '/pokes/']
+        ]);
+
+        const right = make('aside', '', {
+            id: 'gof-right',
+            'aria-label': 'Classic sidebar'
+        });
+
+        section(right, 'Pokes', [
+            ['View Pokes / Poke Back', '/pokes/']
+        ]);
+
+        section(right, 'Events', [
+            ['Upcoming Events', '/events/']
+        ]);
+
+        section(right, 'Requests', [
+            ['Friend Requests', '/friends/requests/']
+        ]);
+
+        mount(left);
+        mount(right);
+    }
+
+    // ========================================
+    // 5. APPLY CLASSIC INTERFACE
+    // ========================================
+
+    function apply() {
+
+        const isHomepage = [
+            '/',
+            '/home.php'
+        ].includes(location.pathname);
+
+        if (!enabled || !isHomepage) {
+
+            if (owned.size) {
+                clear();
+            }
+
             return;
         }
-        if (existing) return;
 
-        const main = document.querySelector(SELECTORS.main);
-        const heading = main && main.querySelector(SELECTORS.heading);
-        if (!heading) return;
+        const main = document.querySelector('[role="main"]');
 
-        const btn = document.createElement('a');
-        btn.setAttribute(MARK, 'poke-btn');
-        btn.setAttribute('href', CONFIG.pokesUrl);
-        btn.setAttribute('role', 'button');
-        btn.textContent = 'Poke';
-        heading.insertAdjacentElement('afterend', btn);
+        const feed =
+            main?.querySelector('[role="feed"]') ||
+            document.querySelector('[role="feed"]');
+
+        const banner = document.querySelector('[role="banner"]');
+
+        // Preserve the native interface if Facebook's
+        // required elements cannot be located.
+
+        if (
+            !main ||
+            !feed ||
+            !banner ||
+            !feed.querySelector('[role="article"]')
+        ) {
+
+            if (owned.size) {
+                clear();
+            }
+
+            return;
+        }
+
+        if (!document.getElementById('gof-header')) {
+            clear();
+            header();
+            rails();
+        }
+
+        if (!root.hasAttribute('data-gof-home')) {
+            root.setAttribute('data-gof-home', '');
+        }
+
+        feed.setAttribute('data-gof-feed', '');
+        banner.setAttribute('data-gof-banner', '');
+
+        // Preserve React-owned content and dialogs.
+
+        for (const rail of document.querySelectorAll(
+            '[role="complementary"]'
+        )) {
+
+            if (
+                !rail.contains(feed) &&
+                !feed.contains(rail) &&
+                !rail.closest('[role="dialog"]')
+            ) {
+                rail.setAttribute('data-gof-native-rail', '');
+            }
+        }
     }
 
-    function applyAll() {
-        injectStyle();
-        document.documentElement.setAttribute('data-cf-route', location.pathname);
-        if (!document.body) return;
-        injectPokesNav();
-        injectProfilePoke();
-    }
+    // ========================================
+    // 6. DYNAMIC PAGE MANAGEMENT
+    // ========================================
 
-    /* ------------------------------------------------------------------ *
-     * 4. SPA LIFECYCLE: History hooks + href polling + debounced observer.
-     * ------------------------------------------------------------------ */
-    let timer = null;
-    function scheduleApply() {
+    function schedule() {
         clearTimeout(timer);
-        timer = setTimeout(applyAll, CONFIG.debounceMs);
+        timer = setTimeout(apply, 180);
     }
 
-    function hookHistory() {
-        for (const fn of ['pushState', 'replaceState']) {
-            const original = history[fn];
-            history[fn] = function () {
-                const result = original.apply(this, arguments);
-                scheduleApply();
-                return result;
-            };
+    const style = make('style', css, {
+        id: 'gof-style'
+    });
+
+    document.head.append(style);
+
+    observer = new MutationObserver(schedule);
+
+    observer.observe(document.body, {
+        childList: true,
+        subtree: true
+    });
+
+    let last = location.href;
+
+    setInterval(() => {
+
+        if (last !== location.href) {
+            last = location.href;
+            clear();
+            schedule();
         }
-        window.addEventListener('popstate', scheduleApply);
-    }
 
-    function startPolling() {
-        let last = location.href;
-        setInterval(() => {
-            if (location.href !== last) {
-                last = location.href;
-                scheduleApply();
+    }, 500);
+
+    window.addEventListener('popstate', schedule);
+
+    // ========================================
+    // 7. CLASSIC / MODERN VIEW TOGGLE
+    // ========================================
+
+    window.addEventListener('keydown', e => {
+
+        if (
+            e.altKey &&
+            e.shiftKey &&
+            e.code === 'KeyF'
+        ) {
+
+            e.preventDefault();
+            enabled = !enabled;
+
+            if (enabled) {
+                apply();
+            } else {
+                clear();
             }
-        }, CONFIG.pollMs);
-    }
-
-    function startObserver() {
-        const observer = new MutationObserver(scheduleApply);
-        observer.observe(document.documentElement, { childList: true, subtree: true });
-    }
-
-    function init() {
-        injectStyle();
-        hookHistory();
-        startPolling();
-        startObserver();
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', applyAll);
-        } else {
-            applyAll();
         }
-    }
+    });
 
-    init();
+    // ========================================
+    // 8. INITIALISATION
+    // ========================================
+
+    apply();
+
 })();
