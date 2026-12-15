@@ -6,8 +6,8 @@
 // @author       Xavier Mampouya
 // @match        https://www.facebook.com/*
 // @match        https://facebook.com/*
-// @updateURL    https://raw.githubusercontent.com/xavmamp/classic-facebook/good-old-facebook/classic-facebook.user.js
-// @downloadURL  https://raw.githubusercontent.com/xavmamp/classic-facebook/good-old-facebook/classic-facebook.user.js
+// @updateURL    https://raw.githubusercontent.com/xavmamp/classic-facebook/main/classic-facebook.user.js
+// @downloadURL  https://raw.githubusercontent.com/xavmamp/classic-facebook/main/classic-facebook.user.js
 // @run-at       document-idle
 // @grant        none
 // ==/UserScript==
