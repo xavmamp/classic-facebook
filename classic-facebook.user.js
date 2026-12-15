@@ -2,7 +2,7 @@
  // ==UserScript==
 // @name         Good Old Facebook (2010)
 // @namespace    https://github.com/xavmamp/classic-facebook
-// @version      0.2.0
+// @version      0.2.1
 // @description  Restore the classic 2010 Facebook experience.
 // @match        https://www.facebook.com/*
 // @run-at       document-idle
@@ -414,7 +414,8 @@
 
         const feed =
             main?.querySelector('[role="feed"]') ||
-            document.querySelector('[role="feed"]');
+            document.querySelector('[role="feed"]') ||
+            (main?.querySelector('[role="article"]') ? main : null);
 
         const banner = document.querySelector('[role="banner"]');
 
