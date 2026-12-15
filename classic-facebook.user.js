@@ -813,31 +813,29 @@ padding-top: 4px;
 
     const icons = {
         friends:
-        'M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z ' +
-        'M15 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z ' +
-        'M1 17v-3c0-3 3-5 6-5s6 2 6 5v3z ' +
-        'M14 17v-3c0-2-1-3-2-4 4-2 9 1 9 4v3z',
+            'M7 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z ' +
+            'M15 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z ' +
+            'M1 17v-3c0-3 3-5 6-5s6 2 6 5v3z ' +
+            'M14 17v-3c0-2-1-3-2-4 4-2 9 1 9 4v3z',
         messages: 'M2 3h18v13H9l-5 4v-4H2z',
         notifications:
-        'M11 1a10 10 0 1 0 0 20 10 10 0 0 0 0-20z ' +
-        'M3 9h5l2 4-2 6-4-4z M13 3l5 4-3 4-4-2z',
+            'M11 1a10 10 0 1 0 0 20 10 10 0 0 0 0-20z ' +
+            'M3 9h5l2 4-2 6-4-4z M13 3l5 4-3 4-4-2z',
         feed:
-        'M2 2h18v18H2z M5 5v4h5V5z ' +
-        'M12 5v2h5V5z M12 9v2h5V9z ' +
-        'M5 13v2h12v-2z M5 17v1h12v-1z',
+            'M2 2h18v18H2z M5 5v4h5V5z ' +
+            'M12 5v2h5V5z M12 9v2h5V9z ' +
+            'M5 13v2h12v-2z M5 17v1h12v-1z',
         photo:
-        'M2 3h18v16H2z M4 17h14l-5-7-4 5-2-3z ' +
-        'M6 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+            'M2 3h18v16H2z M4 17h14l-5-7-4 5-2-3z ' +
+            'M6 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
         video: 'M2 4h13v14H2z M15 8l6-4v14l-6-4z',
-        event:
-        'M2 4h18v16H2z M5 1h2v5H5z ' +
-        'M15 1h2v5h-2z M4 9v9h14V9z',
+        event: 'M2 4h18v16H2z M5 1h2v5H5z ' + 'M15 1h2v5h-2z M4 9v9h14V9z',
         status: 'M2 3h18v13H8l-5 4v-4H2z',
         link:
-        'M8 3h9a4 4 0 0 1 0 8h-4V9h4a2 2 0 0 0 0-4H8z ' +
-        'M14 19H5a4 4 0 0 1 0-8h4v2H5a2 2 0 0 0 0 4h9z ' +
-        'M7 10h8v2H7z',
-        poke: 'M2 9h11V4l8 7-8 7v-5H2z'
+            'M8 3h9a4 4 0 0 1 0 8h-4V9h4a2 2 0 0 0 0-4H8z ' +
+            'M14 19H5a4 4 0 0 1 0-8h4v2H5a2 2 0 0 0 0 4h9z ' +
+            'M7 10h8v2H7z',
+        poke: 'M2 9h11V4l8 7-8 7v-5H2z',
     };
 
     // DOM UTILITIES
@@ -910,11 +908,10 @@ padding-top: 4px;
     }
 
     function buttonLabel(el) {
-        return [
-            label(el),
-            el.getAttribute('title'),
-            text(el)
-        ].filter(Boolean).join(' ').trim();
+        return [label(el), el.getAttribute('title'), text(el)]
+            .filter(Boolean)
+            .join(' ')
+            .trim();
     }
 
     function visible(el) {
@@ -923,20 +920,24 @@ padding-top: 4px;
         const r = rect(el);
         const s = getComputedStyle(el);
 
-        return r.width > 0 &&
+        return (
+            r.width > 0 &&
             r.height > 0 &&
             s.display !== 'none' &&
-            s.visibility !== 'hidden';
+            s.visibility !== 'hidden'
+        );
     }
 
     function imageSource(el) {
         if (!el) return '';
 
-        return el.currentSrc ||
+        return (
+            el.currentSrc ||
             el.src ||
             el.getAttribute('href') ||
             el.getAttribute('xlink:href') ||
-            '';
+            ''
+        );
     }
 
     function getImage(el) {
@@ -944,8 +945,9 @@ padding-top: 4px;
     }
 
     function nativeElements(scope, selector) {
-        return [...scope.querySelectorAll(selector)]
-            .filter(el => !isOwned(el));
+        return [...scope.querySelectorAll(selector)].filter(
+            (el) => !isOwned(el),
+        );
     }
 
     function clearAll() {
@@ -953,10 +955,7 @@ padding-top: 4px;
 
         owned.clear();
 
-        const elements = [
-            root,
-            ...document.querySelectorAll('*')
-        ];
+        const elements = [root, ...document.querySelectorAll('*')];
 
         for (const el of elements) {
             for (const attr of [...el.attributes]) {
@@ -978,7 +977,7 @@ padding-top: 4px;
             href,
             class: 'gof-notification',
             title,
-            'aria-label': title
+            'aria-label': title,
         });
 
         el.append(icon(name));
@@ -989,41 +988,37 @@ padding-top: 4px;
         if (document.getElementById('gof-header')) return;
 
         const bar = make('header', '', {
-            id: 'gof-header'
+            id: 'gof-header',
         });
 
         const inner = make('div', '', {
-            id: 'gof-header-inner'
+            id: 'gof-header-inner',
         });
 
         const logo = link('facebook', '/');
         logo.id = 'gof-logo';
 
         const notifications = make('div', '', {
-            class: 'gof-notification-group'
+            class: 'gof-notification-group',
         });
 
         notifications.append(
             notificationLink(
                 'Friend Requests',
                 '/friends/requests/',
-                'friends'
+                'friends',
             ),
-            notificationLink(
-                'Messages',
-                '/messages/',
-                'messages'
-            ),
+            notificationLink('Messages', '/messages/', 'messages'),
             notificationLink(
                 'Notifications',
                 '/notifications/',
-                'notifications'
-            )
+                'notifications',
+            ),
         );
 
         const form = make('form', '', {
             action: '/search/top/',
-            method: 'get'
+            method: 'get',
         });
 
         form.append(
@@ -1032,11 +1027,11 @@ padding-top: 4px;
                 placeholder: 'Search',
                 type: 'search',
                 'aria-label': 'Search Facebook',
-                required: ''
+                required: '',
             }),
             make('button', 'Search', {
-                type: 'submit'
-            })
+                type: 'submit',
+            }),
         );
 
         inner.append(
@@ -1046,7 +1041,7 @@ padding-top: 4px;
             make('span', '', { class: 'gof-spacer' }),
             link('Home', '/'),
             link('Profile', '/me/', 'gof-secondary-link'),
-            link('Account', '/settings/', 'gof-secondary-link')
+            link('Account', '/settings/', 'gof-secondary-link'),
         );
 
         bar.append(inner);
@@ -1057,7 +1052,7 @@ padding-top: 4px;
         const navs = nativeElements(
             document,
             '[role="banner"],nav[aria-label="Facebook"],' +
-            '[role="navigation"][aria-label^="Account" i]'
+                '[role="navigation"][aria-label^="Account" i]',
         );
 
         for (const nav of navs) {
@@ -1089,30 +1084,31 @@ padding-top: 4px;
 
     function detectProfile() {
         const sidebar = document.querySelector(
-            '[role="navigation"][aria-label^="Shortcut" i]'
+            '[role="navigation"][aria-label^="Shortcut" i]',
         );
 
         const composer = document.querySelector(
-            '[role="region"][aria-label^="Create" i]'
+            '[role="region"][aria-label^="Create" i]',
         );
 
-        const firstName = text(composer).match(
-            /what.s on your mind,\s*([^?]+)\?/i
-        )?.[1]?.trim() || '';
+        const firstName =
+            text(composer)
+                .match(/what.s on your mind,\s*([^?]+)\?/i)?.[1]
+                ?.trim() || '';
 
         let name = '';
         let photo = '';
 
         if (sidebar) {
-            const candidate = [...sidebar.querySelectorAll('a[href]')]
-            .find(el =>
-                  firstName &&
-                  text(el).toLowerCase().startsWith(
-                firstName.toLowerCase()
-            ) &&
-                  text(el).length < 80 &&
-                  getImage(el)
-                 );
+            const candidate = [...sidebar.querySelectorAll('a[href]')].find(
+                (el) =>
+                    firstName &&
+                    text(el)
+                        .toLowerCase()
+                        .startsWith(firstName.toLowerCase()) &&
+                    text(el).length < 80 &&
+                    getImage(el),
+            );
 
             if (candidate) {
                 name = text(candidate);
@@ -1122,7 +1118,7 @@ padding-top: 4px;
 
         return {
             name: name || profile.name || firstName || 'My Profile',
-            photo: photo || profile.photo || getImage(composer)
+            photo: photo || profile.photo || getImage(composer),
         };
     }
 
@@ -1145,20 +1141,20 @@ padding-top: 4px;
             picture.append(
                 make('img', '', {
                     src: profile.photo,
-                    alt: ''
-                })
+                    alt: '',
+                }),
             );
 
             container.append(picture);
         }
 
         const info = make('div', '', {
-            class: 'gof-profile-info'
+            class: 'gof-profile-info',
         });
 
         info.append(
             link(profile.name, '/me/', 'gof-profile-name'),
-            link('View My Profile', '/me/')
+            link('View My Profile', '/me/'),
         );
 
         container.append(info);
@@ -1167,15 +1163,13 @@ padding-top: 4px;
     // CLASSIC SIDEBARS AND POKES
 
     function section(parent, title, entries) {
-        parent.append(
-            make('div', title, { class: 'gof-heading' })
-        );
+        parent.append(make('div', title, { class: 'gof-heading' }));
 
         for (const [name, url, symbol] of entries) {
             const item = link('', url, 'gof-sidebar-link');
 
             const image = make('span', '', {
-                class: 'gof-sidebar-icon'
+                class: 'gof-sidebar-icon',
             });
 
             image.append(icon(symbol));
@@ -1193,27 +1187,27 @@ padding-top: 4px;
         if (!document.getElementById('gof-left')) {
             const left = make('aside', '', {
                 id: 'gof-left',
-                'aria-label': 'Classic navigation'
+                'aria-label': 'Classic navigation',
             });
 
             left.append(
                 make('div', '', {
                     id: 'gof-profile',
-                    class: 'gof-profile'
-                })
+                    class: 'gof-profile',
+                }),
             );
 
             section(left, 'Favorites', [
                 ['News Feed', '/', 'feed'],
                 ['Messages', '/messages/', 'messages'],
                 ['Events', '/events/', 'event'],
-                ['Friends', '/friends/', 'friends']
+                ['Friends', '/friends/', 'friends'],
             ]);
 
             section(left, 'Applications', [
                 ['Photos', '/me/photos/', 'photo'],
                 ['Groups', '/groups/', 'friends'],
-                ['Pokes', '/pokes/', 'poke']
+                ['Pokes', '/pokes/', 'poke'],
             ]);
 
             mount(left);
@@ -1222,19 +1216,19 @@ padding-top: 4px;
         if (!document.getElementById('gof-right')) {
             const right = make('aside', '', {
                 id: 'gof-right',
-                'aria-label': 'Classic sidebar'
+                'aria-label': 'Classic sidebar',
             });
 
             section(right, 'Pokes', [
-                ['View Pokes / Poke Back', '/pokes/', 'poke']
+                ['View Pokes / Poke Back', '/pokes/', 'poke'],
             ]);
 
             section(right, 'Events', [
-                ['Upcoming Events', '/events/', 'event']
+                ['Upcoming Events', '/events/', 'event'],
             ]);
 
             section(right, 'Requests', [
-                ['Friend Requests', '/friends/requests/', 'friends']
+                ['Friend Requests', '/friends/requests/', 'friends'],
             ]);
 
             mount(right);
@@ -1246,27 +1240,27 @@ padding-top: 4px;
     // SHARED CLASSIC PUBLISHER
 
     function findComposerButton(composer, type) {
-        const list = nativeElements(composer, buttons)
-        .filter(el =>
+        const list = nativeElements(composer, buttons).filter(
+            (el) =>
                 !el.hasAttribute('disabled') &&
-                el.getAttribute('aria-disabled') !== 'true'
-               );
+                el.getAttribute('aria-disabled') !== 'true',
+        );
 
-        const status = list.find(el =>
-                                 /what.s on your mind|create a post|write something/i
-                                 .test(buttonLabel(el))
-                                );
+        const status = list.find((el) =>
+            /what.s on your mind|create a post|write something/i.test(
+                buttonLabel(el),
+            ),
+        );
 
         if (type === 'photo') {
-            return list.find(el =>
-                             /photo|image/i.test(buttonLabel(el))
-                            ) || status;
+            return (
+                list.find((el) => /photo|image/i.test(buttonLabel(el))) ||
+                status
+            );
         }
 
         if (type === 'video') {
-            return list.find(el =>
-                             /video/i.test(buttonLabel(el))
-                            ) || status;
+            return list.find((el) => /video/i.test(buttonLabel(el))) || status;
         }
 
         return status;
@@ -1279,21 +1273,19 @@ padding-top: 4px;
 
         const region = nativeElements(
             main,
-            '[role="region"][aria-label^="Create" i]'
-        ).find(el =>
-               !header?.contains(el) &&
-               findComposerButton(el, 'status')
-              );
+            '[role="region"][aria-label^="Create" i]',
+        ).find(
+            (el) => !header?.contains(el) && findComposerButton(el, 'status'),
+        );
 
         if (region) return region;
 
-        const status = nativeElements(main, buttons).find(el =>
-                                                          !header?.contains(el) &&
-                                                          !el.closest(dialogs) &&
-                                                          /^what.s on your mind|^write something/i.test(
-            buttonLabel(el)
-        )
-                                                         );
+        const status = nativeElements(main, buttons).find(
+            (el) =>
+                !header?.contains(el) &&
+                !el.closest(dialogs) &&
+                /^what.s on your mind|^write something/i.test(buttonLabel(el)),
+        );
 
         if (!status) return null;
 
@@ -1353,33 +1345,33 @@ padding-top: 4px;
 
             composer.scrollIntoView({
                 block: 'center',
-                behavior: 'smooth'
+                behavior: 'smooth',
             });
         }
 
         const container = make('div', '', {
-            id: 'gof-publisher'
+            id: 'gof-publisher',
         });
 
         const tabs = make('div', '', {
-            class: 'gof-publisher-tabs'
+            class: 'gof-publisher-tabs',
         });
 
         tabs.append(
             make('span', 'Share:', {
-                class: 'gof-publisher-label'
-            })
+                class: 'gof-publisher-label',
+            }),
         );
 
         for (const [name, type] of [
             ['Status', 'status'],
             ['Photo', 'photo'],
             ['Link', 'link'],
-            ['Video', 'video']
+            ['Video', 'video'],
         ]) {
             const button = make('button', '', {
                 type: 'button',
-                class: 'gof-publisher-tab'
+                class: 'gof-publisher-tab',
             });
 
             button.append(icon(type), make('span', name));
@@ -1391,26 +1383,22 @@ padding-top: 4px;
             tabs.append(button);
         }
 
-        const status = make(
-            'button',
-            "What's on your mind?",
-            {
-                type: 'button',
-                class: 'gof-status-field'
-            }
-        );
+        const status = make('button', "What's on your mind?", {
+            type: 'button',
+            class: 'gof-status-field',
+        });
 
         status.addEventListener('click', () => {
             openComposer('status');
         });
 
         const footer = make('div', '', {
-            class: 'gof-publisher-footer'
+            class: 'gof-publisher-footer',
         });
 
         const share = make('button', 'Share', {
             type: 'button',
-            class: 'gof-share-button'
+            class: 'gof-share-button',
         });
 
         share.addEventListener('click', () => {
@@ -1422,12 +1410,12 @@ padding-top: 4px;
 
         if (home) {
             const heading = make('div', '', {
-                id: 'gof-feed-heading'
+                id: 'gof-feed-heading',
             });
 
             heading.append(
                 make('strong', 'News Feed'),
-                link('Most Recent', '/?sk=h_chr')
+                link('Most Recent', '/?sk=h_chr'),
             );
 
             mount(heading, composer.parentElement, composer);
@@ -1444,25 +1432,27 @@ padding-top: 4px;
 
         return (
             /^React with (Like|Love|Care|Haha|Wow|Sad|Angry)\b/i.test(t) ||
-            /^Remove (your )?(Like|Love|Care|Haha|Wow|Sad|Angry|reaction)\b/i.test(t) ||
+            /^Remove (your )?(Like|Love|Care|Haha|Wow|Sad|Angry|reaction)\b/i.test(
+                t,
+            ) ||
             /^Unlike\b/i.test(t) ||
-            (
-                el.getAttribute('data-gof-action') === 'like' &&
-                /^(Like|Love|Care|Haha|Wow|Sad|Angry)$/i.test(t)
-            )
+            (el.getAttribute('data-gof-action') === 'like' &&
+                /^(Like|Love|Care|Haha|Wow|Sad|Angry)$/i.test(t))
         );
     }
 
     function findLikeButton(scope) {
-        return nativeElements(scope, buttons).find(el =>
-                                                   isReactionButton(el) && visible(el)
-                                                  );
+        return nativeElements(scope, buttons).find(
+            (el) => isReactionButton(el) && visible(el),
+        );
     }
 
     function authorName(comment) {
-        return label(comment).match(
-            /^Comment on\s+(.+?)\s*['’]s\s+post/i
-        )?.[1]?.trim() || '';
+        return (
+            label(comment)
+                .match(/^Comment on\s+(.+?)\s*['’]s\s+post/i)?.[1]
+                ?.trim() || ''
+        );
     }
 
     function findActionRow(comment, scope) {
@@ -1477,8 +1467,7 @@ padding-top: 4px;
 
             const like = findLikeButton(el);
 
-            const share = nativeElements(el, shares)
-            .filter(visible);
+            const share = nativeElements(el, shares).filter(visible);
 
             const r = rect(el);
 
@@ -1487,16 +1476,13 @@ padding-top: 4px;
                 share.length <= 1 &&
                 like &&
                 r.width >= 70 &&
-                (
-                    r.height <= 120 ||
-                    el.hasAttribute('data-gof-actions')
-                )
+                (r.height <= 120 || el.hasAttribute('data-gof-actions'))
             ) {
                 return {
                     row: el,
                     like,
                     comment,
-                    share: share[0] || null
+                    share: share[0] || null,
                 };
             }
 
@@ -1507,47 +1493,52 @@ padding-top: 4px;
         return null;
     }
 
-   function findPost(actions, scope) {
-    const name = authorName(actions.comment).toLowerCase();
-    let el = actions.row.parentElement;
-    let fallback = null;
+    function findPost(actions, scope) {
+        const name = authorName(actions.comment).toLowerCase();
+        let el = actions.row.parentElement;
+        let fallback = null;
 
-    while (el && el !== scope && scope.contains(el)) {
-        const count = el.querySelectorAll(comments).length;
+        while (el && el !== scope && scope.contains(el)) {
+            const count = el.querySelectorAll(comments).length;
 
-        if (count > 1) break;
+            if (count > 1) break;
 
-        if (el.querySelector(
-            '[data-gof-composer], [role="region"][aria-label^="Create" i]'
-        )) break;
+            if (
+                el.querySelector(
+                    '[data-gof-composer], [role="region"][aria-label^="Create" i]',
+                )
+            )
+                break;
 
-        const links = nativeElements(el, 'a[href],[role="link"]');
+            const links = nativeElements(el, 'a[href],[role="link"]');
 
-        const author = links.find(a =>
-            name && text(a).toLowerCase() === name
-        );
+            const author = links.find(
+                (a) => name && text(a).toLowerCase() === name,
+            );
 
-        const avatar = el.querySelector('svg image, img');
+            const avatar = el.querySelector('svg image, img');
 
-        if (count === 1 && author && avatar) {
-            fallback = el;
+            if (count === 1 && author && avatar) {
+                fallback = el;
 
-            if (el.querySelector(
-                '[contenteditable="true"], [role="article"][aria-label^="Comment" i]'
-            )) {
+                if (
+                    el.querySelector(
+                        '[contenteditable="true"], [role="article"][aria-label^="Comment" i]',
+                    )
+                ) {
+                    return el;
+                }
+            }
+
+            if (count === 1 && el.matches('[role="article"]')) {
                 return el;
             }
+
+            el = el.parentElement;
         }
 
-        if (count === 1 && el.matches('[role="article"]')) {
-            return el;
-        }
-
-        el = el.parentElement;
+        return fallback;
     }
-
-    return fallback;
-}
 
     function setAction(el, type, value) {
         if (!el) return;
@@ -1562,27 +1553,26 @@ padding-top: 4px;
         const t = label(actions.like);
 
         const removed = t.match(
-            /^Remove (?:your )?(Like|Love|Care|Haha|Wow|Sad|Angry)\b/i
+            /^Remove (?:your )?(Like|Love|Care|Haha|Wow|Sad|Angry)\b/i,
         );
 
         const reacted = Boolean(
             removed ||
-            /^Unlike\b/i.test(t) ||
-            /^Remove (your )?reaction\b/i.test(t) ||
-            actions.like.getAttribute('aria-pressed') === 'true'
+                /^Unlike\b/i.test(t) ||
+                /^Remove (your )?reaction\b/i.test(t) ||
+                actions.like.getAttribute('aria-pressed') === 'true',
         );
 
-        const reactionText = removed &&
-              removed[1].toLowerCase() !== 'like'
-        ? removed[1]
-        : reacted ? 'Unlike' : 'Like';
+        const reactionText =
+            removed && removed[1].toLowerCase() !== 'like'
+                ? removed[1]
+                : reacted
+                  ? 'Unlike'
+                  : 'Like';
 
         setAction(actions.like, 'like', reactionText);
 
-        actions.like.toggleAttribute(
-            'data-gof-reacted',
-            reacted
-        );
+        actions.like.toggleAttribute('data-gof-reacted', reacted);
 
         setAction(actions.comment, 'comment', 'Comment');
         setAction(actions.share, 'share', 'Share');
@@ -1591,9 +1581,13 @@ padding-top: 4px;
     function isTimestamp(t) {
         return (
             /^\d+\s*(s|m|h|d|w)$/i.test(t) ||
-            /^\d+\s*(seconds?|minutes?|hours?|days?|weeks?)(\s+ago)?$/i.test(t) ||
+            /^\d+\s*(seconds?|minutes?|hours?|days?|weeks?)(\s+ago)?$/i.test(
+                t,
+            ) ||
             /^(yesterday|just now|today)$/i.test(t) ||
-            /^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+/i.test(t) ||
+            /^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+/i.test(
+                t,
+            ) ||
             /^(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d+/i.test(t)
         );
     }
@@ -1609,26 +1603,18 @@ padding-top: 4px;
             if (isTimestamp(t)) {
                 el.removeAttribute('data-gof-post-author');
                 mark(el, 'data-gof-timestamp');
-            } else if (
-                name &&
-                t.toLowerCase() === name.toLowerCase()
-            ) {
+            } else if (name && t.toLowerCase() === name.toLowerCase()) {
                 el.removeAttribute('data-gof-timestamp');
                 mark(el, 'data-gof-post-author');
             }
         }
 
         for (const heading of post.querySelectorAll(
-            'h2,h3,h4,[role="heading"]'
+            'h2,h3,h4,[role="heading"]',
         )) {
-            const author = heading.querySelector(
-                'a[href],[role="link"]'
-            );
+            const author = heading.querySelector('a[href],[role="link"]');
 
-            if (
-                author &&
-                !author.hasAttribute('data-gof-timestamp')
-            ) {
+            if (author && !author.hasAttribute('data-gof-timestamp')) {
                 mark(author, 'data-gof-post-author');
             }
         }
@@ -1641,18 +1627,13 @@ padding-top: 4px;
             if (t && t.length <= 60 && isTimestamp(t)) {
                 const a = span.closest('a[href],[role="link"]');
 
-                mark(
-                    a && post.contains(a) ? a : span,
-                    'data-gof-timestamp'
-                );
+                mark(a && post.contains(a) ? a : span, 'data-gof-timestamp');
             }
         }
     }
 
     function styleMedia(post) {
-        for (const el of post.querySelectorAll(
-            'svg:has(image),img'
-        )) {
+        for (const el of post.querySelectorAll('svg:has(image),img')) {
             const r = rect(el);
 
             if (
@@ -1689,7 +1670,7 @@ padding-top: 4px;
     function styleComments(scope) {
         const list = scope.querySelectorAll(
             '[role="article"][aria-label^="Comment" i],' +
-            '[role="group"][aria-label^="Comment by" i]'
+                '[role="group"][aria-label^="Comment by" i]',
         );
 
         for (const comment of list) {
@@ -1700,13 +1681,15 @@ padding-top: 4px;
         }
 
         for (const input of scope.querySelectorAll(
-            '[contenteditable="true"]'
+            '[contenteditable="true"]',
         )) {
             const t = [
                 label(input),
                 input.getAttribute('aria-placeholder'),
-                input.getAttribute('data-placeholder')
-            ].filter(Boolean).join(' ');
+                input.getAttribute('data-placeholder'),
+            ]
+                .filter(Boolean)
+                .join(' ');
 
             if (/comment|reply/i.test(t)) {
                 mark(input, 'data-gof-comment-input');
@@ -1746,9 +1729,9 @@ padding-top: 4px;
             const type = el.getAttribute('data-gof-action');
 
             const valid =
-                  (type === 'like' && isReactionButton(el)) ||
-                  (type === 'comment' && /^Comment on /i.test(label(el))) ||
-                  (type === 'share' && /^Share /i.test(label(el)));
+                (type === 'like' && isReactionButton(el)) ||
+                (type === 'comment' && /^Comment on /i.test(label(el))) ||
+                (type === 'share' && /^Share /i.test(label(el)));
 
             if (!valid) {
                 el.removeAttribute('data-gof-action');
@@ -1771,8 +1754,8 @@ padding-top: 4px;
             const t = text(dialog);
 
             const sharePopup =
-                  /share to|send in messenger|copy link|share now/i.test(t) &&
-                  dialog.getAttribute('aria-modal') !== 'true';
+                /share to|send in messenger|copy link|share now/i.test(t) &&
+                dialog.getAttribute('aria-modal') !== 'true';
 
             if (sharePopup) {
                 mark(dialog, 'data-gof-popup', 'share');
@@ -1794,14 +1777,10 @@ padding-top: 4px;
     // CLASSIC PROFILE DETECTION
 
     function findProfileTabs(main) {
-        return nativeElements(main, '[role="tablist"]').find(el => {
+        return nativeElements(main, '[role="tablist"]').find((el) => {
             const t = text(el);
 
-            return (
-                /about/i.test(t) &&
-                /friends/i.test(t) &&
-                /photos/i.test(t)
-            );
+            return /about/i.test(t) && /friends/i.test(t) && /photos/i.test(t);
         });
     }
 
@@ -1809,7 +1788,7 @@ padding-top: 4px;
         let el = tabs.parentElement;
 
         for (let i = 0; el && el !== main && i < 18; i++) {
-            const cover = nativeElements(el, 'img').find(img => {
+            const cover = nativeElements(el, 'img').find((img) => {
                 if (img.hasAttribute('data-gof-cover')) return true;
 
                 const r = rect(img);
@@ -1835,15 +1814,15 @@ padding-top: 4px;
         if (marked) return marked;
 
         return nativeElements(header, 'img')
-            .filter(img => {
-            const r = rect(img);
+            .filter((img) => {
+                const r = rect(img);
 
-            return (
-                r.width >= 450 &&
-                r.height >= 100 &&
-                r.width / r.height >= 1.5
-            );
-        })
+                return (
+                    r.width >= 450 &&
+                    r.height >= 100 &&
+                    r.width / r.height >= 1.5
+                );
+            })
             .sort((a, b) => rect(a).width - rect(b).width)[0];
     }
 
@@ -1861,7 +1840,8 @@ padding-top: 4px;
                 div.closest(buttons) ||
                 div === cover ||
                 div.contains(cover)
-            ) continue;
+            )
+                continue;
 
             const r = rect(div);
 
@@ -1870,14 +1850,15 @@ padding-top: 4px;
             const s = getComputedStyle(div);
 
             const rgb = s.backgroundColor.match(
-                /rgba?\((\d+),\s*(\d+),\s*(\d+)/
+                /rgba?\((\d+),\s*(\d+),\s*(\d+)/,
             );
 
-            const dark = rgb &&
-                  Number(rgb[1]) < 100 &&
-                  Number(rgb[2]) < 100 &&
-                  Number(rgb[3]) < 100 &&
-                  s.backgroundColor !== 'rgba(0, 0, 0, 0)';
+            const dark =
+                rgb &&
+                Number(rgb[1]) < 100 &&
+                Number(rgb[2]) < 100 &&
+                Number(rgb[3]) < 100 &&
+                s.backgroundColor !== 'rgba(0, 0, 0, 0)';
 
             if (dark || /gradient\(/i.test(s.backgroundImage)) {
                 mark(div, 'data-gof-profile-surface');
@@ -1889,15 +1870,21 @@ padding-top: 4px;
         if (!cover) return;
 
         const r = rect(cover);
-        let frame = cover.closest('[data-gof-cover-frame]') || cover.parentElement;
+        let frame =
+            cover.closest('[data-gof-cover-frame]') || cover.parentElement;
         let parent = frame;
 
-        for (let i = 0; parent && i < 8 && !frame.hasAttribute('data-gof-cover-frame'); i++) {
+        for (
+            let i = 0;
+            parent && i < 8 && !frame.hasAttribute('data-gof-cover-frame');
+            i++
+        ) {
             if (
                 parent === header ||
                 parent.contains(tabs) ||
                 parent.matches('svg:has(image)')
-            ) break;
+            )
+                break;
 
             const p = rect(parent);
 
@@ -1920,10 +1907,7 @@ padding-top: 4px;
 
             const p = rect(img);
 
-            if (
-                p.width >= r.width * 1.2 &&
-                p.width >= innerWidth * 0.9
-            ) {
+            if (p.width >= r.width * 1.2 && p.width >= innerWidth * 0.9) {
                 mark(img, 'data-gof-decoration');
             }
         }
@@ -1941,13 +1925,12 @@ padding-top: 4px;
     }
 
     function findIdentity(header, tabs, cover) {
-        const source = header.querySelector(
-            '[data-gof-native-identity]'
-        ) || header;
+        const source =
+            header.querySelector('[data-gof-native-identity]') || header;
 
         const avatars = nativeElements(source, 'svg image,img');
 
-        const avatar = avatars.find(el => {
+        const avatar = avatars.find((el) => {
             if (el.hasAttribute('data-gof-profile-avatar')) return true;
 
             const r = rect(el);
@@ -1967,30 +1950,27 @@ padding-top: 4px;
 
         const headings = nativeElements(
             source,
-            'h1,h2,[role="heading"]'
-        ).filter(el =>
-                 !tabs.contains(el) &&
-                 text(el) &&
-                 text(el).length <= 120
-                );
+            'h1,h2,[role="heading"]',
+        ).filter(
+            (el) => !tabs.contains(el) && text(el) && text(el).length <= 120,
+        );
 
-        let nameEl = headings.find(el => el.tagName === 'H1') ||
-            headings[0];
+        let nameEl = headings.find((el) => el.tagName === 'H1') || headings[0];
 
         if (!nameEl) {
-            nameEl = nativeElements(source, 'span').find(el =>
-                                                         !el.children.length &&
-                                                         text(el) &&
-                                                         text(el).length <= 120 &&
-                                                         parseFloat(getComputedStyle(el).fontSize) >= 24
-                                                        );
+            nameEl = nativeElements(source, 'span').find(
+                (el) =>
+                    !el.children.length &&
+                    text(el) &&
+                    text(el).length <= 120 &&
+                    parseFloat(getComputedStyle(el).fontSize) >= 24,
+            );
         }
 
         if (!nameEl) return null;
 
-        let identity = source !== header
-        ? source
-        : commonAncestor(avatar, nameEl, header);
+        let identity =
+            source !== header ? source : commonAncestor(avatar, nameEl, header);
 
         if (
             !identity ||
@@ -2008,11 +1988,12 @@ padding-top: 4px;
                 parent === header ||
                 parent.contains(tabs) ||
                 parent.contains(cover)
-            ) break;
+            )
+                break;
 
             if (
                 /edit profile|add to story|add friend|message/i.test(
-                    text(parent)
+                    text(parent),
                 )
             ) {
                 identity = parent;
@@ -2028,54 +2009,59 @@ padding-top: 4px;
         if (/^\(.+\)$/.test(name)) {
             const fullName = nativeElements(
                 identity,
-                '[dir="auto"],h1,h2,[role="heading"]'
+                '[dir="auto"],h1,h2,[role="heading"]',
             )
-            .map(text)
-            .filter(t =>
-                    t.length <= 120 &&
-                    t.endsWith(name) &&
-                    t.length > name.length
-                   )
-            .sort((a, b) => a.length - b.length)[0];
+                .map(text)
+                .filter(
+                    (t) =>
+                        t.length <= 120 &&
+                        t.endsWith(name) &&
+                        t.length > name.length,
+                )
+                .sort((a, b) => a.length - b.length)[0];
 
             if (fullName) name = fullName;
         }
 
-        const friendCount = nativeElements(identity, 'a,span')
-        .map(text)
-        .find(t => /^[\d,.]+\s+friends?$/i.test(t)) || '';
+        const friendCount =
+            nativeElements(identity, 'a,span')
+                .map(text)
+                .find((t) => /^[\d,.]+\s+friends?$/i.test(t)) || '';
 
-        const bio = nativeElements(identity, '[dir="auto"]')
-        .filter(el =>
-                !el.contains(nameEl) &&
-                !nameEl.contains(el) &&
-                !el.closest('h1,h2,[role="heading"],button,[role="button"],a')
-               )
-        .map(text)
-        .find(t =>
-              t &&
-              t !== name &&
-              t !== text(nameEl) &&
-              !name.includes(t) &&
-              t !== friendCount &&
-              t.length <= 300 &&
-              !/edit profile|add to story|share a thought|friends|message/i.test(t)
-             ) || '';
+        const bio =
+            nativeElements(identity, '[dir="auto"]')
+                .filter(
+                    (el) =>
+                        !el.contains(nameEl) &&
+                        !nameEl.contains(el) &&
+                        !el.closest(
+                            'h1,h2,[role="heading"],button,[role="button"],a',
+                        ),
+                )
+                .map(text)
+                .find(
+                    (t) =>
+                        t &&
+                        t !== name &&
+                        t !== text(nameEl) &&
+                        !name.includes(t) &&
+                        t !== friendCount &&
+                        t.length <= 300 &&
+                        !/edit profile|add to story|share a thought|friends|message/i.test(
+                            t,
+                        ),
+                ) || '';
 
-        const avatarControl = avatar.closest(
-            'button,[role="button"],a[href]'
-        );
+        const avatarControl = avatar.closest('button,[role="button"],a[href]');
 
-        const nativeButtons = nativeElements(header, buttons)
-        .filter(el =>
+        const nativeButtons = nativeElements(header, buttons).filter(
+            (el) =>
                 !tabs.contains(el) &&
                 !el.closest(dialogs) &&
-                (
-            identity.contains(el) ||
-            /^edit profile$/i.test(label(el)) ||
-            /^edit profile$/i.test(text(el))
-        )
-               );
+                (identity.contains(el) ||
+                    /^edit profile$/i.test(label(el)) ||
+                    /^edit profile$/i.test(text(el))),
+        );
 
         return {
             identity,
@@ -2084,7 +2070,7 @@ padding-top: 4px;
             name,
             friendCount,
             bio,
-            nativeButtons
+            nativeButtons,
         };
     }
 
@@ -2093,7 +2079,7 @@ padding-top: 4px;
     function getNativeTabs(tabs) {
         const list = nativeElements(
             tabs,
-            '[role="tab"],a[href],[role="button"]'
+            '[role="tab"],a[href],[role="button"]',
         );
 
         const definitions = [
@@ -2101,47 +2087,44 @@ padding-top: 4px;
             ['Info', /^about$/i],
             ['Photos', /^photos$/i],
             ['Friends', /^friends$/i],
-            ['More', /^more$/i]
+            ['More', /^more$/i],
         ];
 
-        return definitions.map(([name, pattern]) => ({
-            name,
-            native: list.find(el =>
-                              pattern.test(text(el)) ||
-                              pattern.test(label(el))
-                             )
-        })).filter(item => item.native);
+        return definitions
+            .map(([name, pattern]) => ({
+                name,
+                native: list.find(
+                    (el) => pattern.test(text(el)) || pattern.test(label(el)),
+                ),
+            }))
+            .filter((item) => item.native);
     }
 
     function updateActiveTabs(tabs) {
         const list = getNativeTabs(tabs);
 
-        const active = list.find(item =>
-                                 item.name !== 'More' &&
-                                 (
-            item.native.getAttribute('aria-selected') === 'true' ||
-            item.native.getAttribute('aria-current') === 'page'
-        )
-                                );
+        const active = list.find(
+            (item) =>
+                item.name !== 'More' &&
+                (item.native.getAttribute('aria-selected') === 'true' ||
+                    item.native.getAttribute('aria-current') === 'page'),
+        );
 
         for (const item of list) {
             const custom = document.querySelector(
-                '#gof-profile-tabs [data-tab="' + item.name + '"]'
+                '#gof-profile-tabs [data-tab="' + item.name + '"]',
             );
 
             if (!custom) continue;
 
-            custom.toggleAttribute(
-                'data-selected',
-                item === active
-            );
+            custom.toggleAttribute('data-selected', item === active);
         }
     }
 
     function buildTabs(tabs) {
         const nav = make('nav', '', {
             id: 'gof-profile-tabs',
-            'aria-label': 'Classic profile navigation'
+            'aria-label': 'Classic profile navigation',
         });
 
         for (const item of getNativeTabs(tabs)) {
@@ -2151,23 +2134,22 @@ padding-top: 4px;
                 href ? 'a' : 'button',
                 item.name,
                 href
-                ? { href, class: 'gof-profile-tab' }
-                : {
-                    type: 'button',
-                    class: 'gof-profile-tab'
-                }
+                    ? { href, class: 'gof-profile-tab' }
+                    : {
+                          type: 'button',
+                          class: 'gof-profile-tab',
+                      },
             );
 
             tab.dataset.tab = item.name;
 
-            tab.addEventListener('click', event => {
-                if (
-                    href &&
-                    (event.ctrlKey || event.metaKey || event.shiftKey)
-                ) return;
+            tab.addEventListener('click', (event) => {
+                if (href && (event.ctrlKey || event.metaKey || event.shiftKey))
+                    return;
 
-                const current = getNativeTabs(tabs)
-                .find(entry => entry.name === item.name);
+                const current = getNativeTabs(tabs).find(
+                    (entry) => entry.name === item.name,
+                );
 
                 if (current?.native.isConnected) {
                     event.preventDefault();
@@ -2182,16 +2164,14 @@ padding-top: 4px;
     }
 
     function createIdentity(data, tabs) {
-        const existing = document.getElementById(
-            'gof-profile-identity'
-        );
+        const existing = document.getElementById('gof-profile-identity');
 
         const signature = JSON.stringify([
             data.name,
             data.photo,
             data.friendCount,
             data.bio,
-            data.nativeButtons.map(buttonLabel)
+            data.nativeButtons.map(buttonLabel),
         ]);
 
         if (
@@ -2208,7 +2188,7 @@ padding-top: 4px;
         removeOwned('gof-profile-tabs');
 
         const identity = make('section', '', {
-            id: 'gof-profile-identity'
+            id: 'gof-profile-identity',
         });
 
         identity.dataset.signature = signature;
@@ -2216,14 +2196,14 @@ padding-top: 4px;
         const picture = make('button', '', {
             type: 'button',
             class: 'gof-profile-picture',
-            'aria-label': 'View profile picture'
+            'aria-label': 'View profile picture',
         });
 
         picture.append(
             make('img', '', {
                 src: data.photo,
-                alt: data.name
-            })
+                alt: data.name,
+            }),
         );
 
         picture.addEventListener('click', () => {
@@ -2233,21 +2213,21 @@ padding-top: 4px;
         });
 
         const details = make('div', '', {
-            class: 'gof-identity-details'
+            class: 'gof-identity-details',
         });
 
         const nameRow = make('div', '', {
-            class: 'gof-identity-name-row'
+            class: 'gof-identity-name-row',
         });
 
         nameRow.append(
             make('h1', data.name, {
-                class: 'gof-identity-name'
-            })
+                class: 'gof-identity-name',
+            }),
         );
 
         const actions = make('div', '', {
-            class: 'gof-identity-actions'
+            class: 'gof-identity-actions',
         });
 
         const allowed = [
@@ -2256,20 +2236,21 @@ padding-top: 4px;
             'Friends',
             'Message',
             'Follow',
-            'Following'
+            'Following',
         ];
 
         for (const title of allowed) {
-            const native = data.nativeButtons.find(el =>
-                                                   label(el).toLowerCase() === title.toLowerCase() ||
-                                                   text(el).toLowerCase() === title.toLowerCase()
-                                                  );
+            const native = data.nativeButtons.find(
+                (el) =>
+                    label(el).toLowerCase() === title.toLowerCase() ||
+                    text(el).toLowerCase() === title.toLowerCase(),
+            );
 
             if (!native) continue;
 
             const button = make('button', title, {
                 type: 'button',
-                class: 'gof-profile-action'
+                class: 'gof-profile-action',
             });
 
             button.addEventListener('click', () => {
@@ -2285,27 +2266,23 @@ padding-top: 4px;
         if (data.friendCount) {
             details.append(
                 make('div', data.friendCount, {
-                    class: 'gof-identity-friends'
-                })
+                    class: 'gof-identity-friends',
+                }),
             );
         }
 
         if (data.bio) {
             details.append(
                 make('div', data.bio, {
-                    class: 'gof-identity-bio'
-                })
+                    class: 'gof-identity-bio',
+                }),
             );
         }
 
         details.append(buildTabs(tabs));
         identity.append(picture, details);
 
-        mount(
-            identity,
-            data.identity.parentElement,
-            data.identity
-        );
+        mount(identity, data.identity.parentElement, data.identity);
 
         mark(data.identity, 'data-gof-native-identity');
         mark(data.identity, 'data-gof-native-control');
@@ -2326,19 +2303,17 @@ padding-top: 4px;
     }
 
     function styleProfileSections(main, header) {
-        const headings = nativeElements(
-            main,
-            'h2,h3,[role="heading"]'
-        );
+        const headings = nativeElements(main, 'h2,h3,[role="heading"]');
 
         for (const heading of headings) {
             if (header?.contains(heading)) continue;
 
             if (
                 !/^(intro|personal details|contact info|highlights|friends|photos|posts)$/i.test(
-                    text(heading)
+                    text(heading),
                 )
-            ) continue;
+            )
+                continue;
 
             let el = heading.parentElement;
 
@@ -2365,21 +2340,15 @@ padding-top: 4px;
             for (const el of nativeElements(header, buttons)) {
                 const t = buttonLabel(el);
 
-                if (
-                    /^add to story\b/i.test(t) ||
-                    /^share a thought/i.test(t)
-                ) {
+                if (/^add to story\b/i.test(t) || /^share a thought/i.test(t)) {
                     mark(el, 'data-gof-decoration');
                 }
             }
         }
 
         for (const el of nativeElements(main, buttons)) {
-            if (
-                !/create.*post|new post|write.*post/i.test(
-                    buttonLabel(el)
-                )
-            ) continue;
+            if (!/create.*post|new post|write.*post/i.test(buttonLabel(el)))
+                continue;
 
             const r = rect(el);
 
@@ -2390,7 +2359,8 @@ padding-top: 4px;
                 r.height > 80 ||
                 innerWidth - r.right > 100 ||
                 innerHeight - r.bottom > 100
-            ) continue;
+            )
+                continue;
 
             let parent = el;
 
@@ -2455,7 +2425,7 @@ padding-top: 4px;
         const rails = nativeElements(
             document,
             '[role="navigation"][aria-label^="Shortcut" i],' +
-            '[role="complementary"]'
+                '[role="complementary"]',
         );
 
         for (const rail of rails) {
@@ -2496,17 +2466,9 @@ padding-top: 4px;
         const home = isHomepage();
         const tabs = home ? null : findProfileTabs(main);
 
-        const mode = home
-        ? 'home'
-        : tabs ? 'profile' : 'other';
+        const mode = home ? 'home' : tabs ? 'profile' : 'other';
 
-        if (
-            previousMain &&
-            (
-                previousMain !== main ||
-                previousMode !== mode
-            )
-        ) {
+        if (previousMain && (previousMain !== main || previousMode !== mode)) {
             clearAll();
         }
 
@@ -2554,28 +2516,25 @@ padding-top: 4px;
         schedule(50);
     }
 
-    const observer = new MutationObserver(records => {
+    const observer = new MutationObserver((records) => {
         if (!enabled) return;
 
-        const relevant = records.some(record => {
-            const target = record.target.nodeType === 1
-            ? record.target
-            : record.target.parentElement;
+        const relevant = records.some((record) => {
+            const target =
+                record.target.nodeType === 1
+                    ? record.target
+                    : record.target.parentElement;
 
             if (!target || isOwned(target)) return false;
 
             if (record.type === 'childList') {
-                const changed = [
-                    ...record.addedNodes,
-                    ...record.removedNodes
-                ];
+                const changed = [...record.addedNodes, ...record.removedNodes];
 
                 if (
                     changed.length &&
-                    changed.every(node =>
-                                  node.nodeType === 1 &&
-                                  isOwned(node)
-                                 )
+                    changed.every(
+                        (node) => node.nodeType === 1 && isOwned(node),
+                    )
                 ) {
                     return false;
                 }
@@ -2598,8 +2557,8 @@ padding-top: 4px;
             'aria-current',
             'aria-pressed',
             'aria-modal',
-            'role'
-        ]
+            'role',
+        ],
     });
 
     setInterval(checkURL, 350);
@@ -2618,12 +2577,8 @@ padding-top: 4px;
 
     // CLASSIC / MODERN VIEW TOGGLE
 
-    document.addEventListener('keydown', event => {
-        if (
-            event.altKey &&
-            event.shiftKey &&
-            event.code === 'KeyF'
-        ) {
+    document.addEventListener('keydown', (event) => {
+        if (event.altKey && event.shiftKey && event.code === 'KeyF') {
             event.preventDefault();
 
             enabled = !enabled;
@@ -2641,9 +2596,7 @@ padding-top: 4px;
 
     schedule(0);
 
-    console.info(
-        '[Good Old Facebook] v0.5.0-alpha.4.1 loaded'
-    );
+    console.info('[Good Old Facebook] v0.5.0-alpha.4.1 loaded');
 })();
 
 // Alpha 3.1 - News Feed layout correction
@@ -2684,8 +2637,7 @@ padding-top: 4px;
 
     const root = document.documentElement;
 
-    const editProfileSelector =
-        'a[aria-label="Edit profile" i]';
+    const editProfileSelector = 'a[aria-label="Edit profile" i]';
 
     const editCoverSelector =
         '[role="button"][aria-label="Edit cover photo" i]';
@@ -2806,8 +2758,10 @@ padding-top: 4px;
     }
 
     function isClassicProfile() {
-        return root.hasAttribute('data-gof-active') &&
-            root.hasAttribute('data-gof-profile');
+        return (
+            root.hasAttribute('data-gof-active') &&
+            root.hasAttribute('data-gof-profile')
+        );
     }
 
     function isCustom(el) {
@@ -2815,11 +2769,13 @@ padding-top: 4px;
     }
 
     function findNative(selector) {
-        return [...document.querySelectorAll(selector)]
-            .find(el =>
-                !isCustom(el) &&
-                !el.closest('[role="dialog"],[aria-modal="true"]')
-            ) || null;
+        return (
+            [...document.querySelectorAll(selector)].find(
+                (el) =>
+                    !isCustom(el) &&
+                    !el.closest('[role="dialog"],[aria-modal="true"]'),
+            ) || null
+        );
     }
 
     function switchToModern() {
@@ -2834,8 +2790,8 @@ padding-top: 4px;
                 altKey: true,
                 shiftKey: true,
                 bubbles: true,
-                cancelable: true
-            })
+                cancelable: true,
+            }),
         );
 
         return !root.hasAttribute('data-gof-active');
@@ -2844,62 +2800,55 @@ padding-top: 4px;
     let openingEditor = false;
 
     function openEditProfile() {
-    const native = findNative(editProfileSelector);
+        const native = findNative(editProfileSelector);
 
-    if (!native) return;
+        if (!native) return;
 
-    native.click();
+        native.click();
 
-    let attempts = 0;
+        let attempts = 0;
 
-    const timer = setInterval(() => {
-        attempts++;
+        const timer = setInterval(() => {
+            attempts++;
 
-        if (location.pathname.includes('/about')) {
-            const main = document.querySelector('[role="main"]');
+            if (location.pathname.includes('/about')) {
+                const main = document.querySelector('[role="main"]');
 
-            const heading = [...(main?.querySelectorAll(
-                'h1,h2,h3,[role="heading"]'
-            ) || [])].find(el =>
-                normalize(el.textContent) === 'About'
-            );
+                const heading = [
+                    ...(main?.querySelectorAll('h1,h2,h3,[role="heading"]') ||
+                        []),
+                ].find((el) => normalize(el.textContent) === 'About');
 
-            if (heading) {
-                heading.scrollIntoView({
-                    behavior: 'smooth',
-                    block: 'center'
-                });
+                if (heading) {
+                    heading.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'center',
+                    });
 
+                    clearInterval(timer);
+                }
+            }
+
+            if (attempts >= 30) {
                 clearInterval(timer);
             }
-        }
-
-        if (attempts >= 30) {
-            clearInterval(timer);
-        }
-    }, 200);
-}
+        }, 200);
+    }
 
     function ensureEditProfile() {
-        const identity = document.getElementById(
-            'gof-profile-identity'
-        );
+        const identity = document.getElementById('gof-profile-identity');
 
         if (!identity) return;
 
-        const actions = identity.querySelector(
-            '.gof-identity-actions'
-        );
+        const actions = identity.querySelector('.gof-identity-actions');
 
         if (!actions) return;
 
         const native = findNative(editProfileSelector);
 
-        const existing = [...actions.querySelectorAll('button')]
-            .find(el =>
-                normalize(el.textContent).toLowerCase() ===
-                'edit profile'
-            );
+        const existing = [...actions.querySelectorAll('button')].find(
+            (el) => normalize(el.textContent).toLowerCase() === 'edit profile',
+        );
 
         if (!native) {
             if (existing?.id === 'gof-edit-profile') {
@@ -2922,25 +2871,25 @@ padding-top: 4px;
         actions.prepend(button);
     }
 
-    document.addEventListener('click', event => {
-        if (!isClassicProfile()) return;
+    document.addEventListener(
+        'click',
+        (event) => {
+            if (!isClassicProfile()) return;
 
-        const button = event.target.closest(
-            '#gof-profile-identity button'
-        );
+            const button = event.target.closest('#gof-profile-identity button');
 
-        if (!button) return;
+            if (!button) return;
 
-        if (
-            normalize(button.textContent).toLowerCase() !==
-            'edit profile'
-        ) return;
+            if (normalize(button.textContent).toLowerCase() !== 'edit profile')
+                return;
 
-        event.preventDefault();
-        event.stopImmediatePropagation();
+            event.preventDefault();
+            event.stopImmediatePropagation();
 
-        openEditProfile();
-    }, true);
+            openEditProfile();
+        },
+        true,
+    );
 
     function preserveCoverControl() {
         const native = findNative(editCoverSelector);
@@ -2953,22 +2902,18 @@ padding-top: 4px;
 
     function fixActiveTabs() {
         const tabs = document.querySelectorAll(
-            '#gof-profile-tabs .gof-profile-tab'
+            '#gof-profile-tabs .gof-profile-tab',
         );
 
         for (const tab of tabs) {
-            if (
-                normalize(tab.textContent).toLowerCase() === 'more'
-            ) {
+            if (normalize(tab.textContent).toLowerCase() === 'more') {
                 tab.removeAttribute('data-selected');
             }
         }
     }
 
     function fixSeparators(main) {
-        const identity = document.getElementById(
-            'gof-profile-identity'
-        );
+        const identity = document.getElementById('gof-profile-identity');
 
         if (!identity) return;
 
@@ -2986,48 +2931,40 @@ padding-top: 4px;
 
         if (!header || header === main) return;
 
-        for (const el of header.querySelectorAll(
-            'hr,[role="separator"]'
-        )) {
+        for (const el of header.querySelectorAll('hr,[role="separator"]')) {
             if (isCustom(el)) continue;
 
             const r = el.getBoundingClientRect();
 
-            if (
-                r.width >= 300 &&
-                r.height > 0 &&
-                r.height <= 8
-            ) {
+            if (r.width >= 300 && r.height > 0 && r.height <= 8) {
                 if (!el.hasAttribute('data-gof-profile-separator')) {
-                    el.setAttribute(
-                        'data-gof-profile-separator',
-                        ''
-                    );
+                    el.setAttribute('data-gof-profile-separator', '');
                 }
             }
         }
     }
 
     function fixFloatingComposer() {
-        const controls = document.querySelectorAll(
-            'button,[role="button"]'
-        );
+        const controls = document.querySelectorAll('button,[role="button"]');
 
         for (const el of controls) {
             if (
                 isCustom(el) ||
                 el.closest('[role="dialog"],[aria-modal="true"]')
-            ) continue;
+            )
+                continue;
 
-            const title = normalize([
-                el.getAttribute('aria-label'),
-                el.getAttribute('title'),
-                el.textContent
-            ].filter(Boolean).join(' '));
+            const title = normalize(
+                [
+                    el.getAttribute('aria-label'),
+                    el.getAttribute('title'),
+                    el.textContent,
+                ]
+                    .filter(Boolean)
+                    .join(' '),
+            );
 
-            if (
-                !/create.*post|new post|write.*post/i.test(title)
-            ) continue;
+            if (!/create.*post|new post|write.*post/i.test(title)) continue;
 
             const r = el.getBoundingClientRect();
 
@@ -3038,7 +2975,8 @@ padding-top: 4px;
                 r.height > 100 ||
                 innerWidth - r.right > 120 ||
                 innerHeight - r.bottom > 120
-            ) continue;
+            )
+                continue;
 
             let parent = el;
 
@@ -3047,14 +2985,9 @@ padding-top: 4px;
                 parent && i < 8;
                 i++, parent = parent.parentElement
             ) {
-                if (
-                    getComputedStyle(parent).position === 'fixed'
-                ) {
+                if (getComputedStyle(parent).position === 'fixed') {
                     if (!el.hasAttribute('data-gof-profile-floating')) {
-                        el.setAttribute(
-                            'data-gof-profile-floating',
-                            ''
-                        );
+                        el.setAttribute('data-gof-profile-floating', '');
                     }
 
                     break;
@@ -3066,21 +2999,25 @@ padding-top: 4px;
     function isTimestamp(value) {
         return (
             /^\d+\s*(s|m|h|d|w|y)$/i.test(value) ||
-            /^\d+\s*(seconds?|minutes?|hours?|days?|weeks?|months?|years?)(\s+ago)?$/i.test(value) ||
+            /^\d+\s*(seconds?|minutes?|hours?|days?|weeks?|months?|years?)(\s+ago)?$/i.test(
+                value,
+            ) ||
             /^(yesterday|just now|today)$/i.test(value) ||
-            /^(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}\b/i.test(value) ||
-            /^\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December)\b/i.test(value)
+            /^(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}\b/i.test(
+                value,
+            ) ||
+            /^\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December)\b/i.test(
+                value,
+            )
         );
     }
 
     function fixTimestamps(main) {
-        const posts = main.querySelectorAll(
-            '[data-gof-post],[role="article"]'
-        );
+        const posts = main.querySelectorAll('[data-gof-post],[role="article"]');
 
         for (const post of posts) {
             const elements = post.querySelectorAll(
-                'a[href],[role="link"],time,abbr'
+                'a[href],[role="link"],time,abbr',
             );
 
             for (const el of elements) {
@@ -3091,10 +3028,7 @@ padding-top: 4px;
                     isTimestamp(normalize(el.textContent))
                 ) {
                     if (!el.hasAttribute('data-gof-profile-time')) {
-                        el.setAttribute(
-                            'data-gof-profile-time',
-                            ''
-                        );
+                        el.setAttribute('data-gof-profile-time', '');
                     }
                 } else {
                     el.removeAttribute('data-gof-profile-time');
@@ -3109,13 +3043,11 @@ padding-top: 4px;
         const attributes = [
             'data-gof-profile-separator',
             'data-gof-profile-floating',
-            'data-gof-profile-time'
+            'data-gof-profile-time',
         ];
 
         for (const attribute of attributes) {
-            document.querySelectorAll(
-                '[' + attribute + ']'
-            ).forEach(el => {
+            document.querySelectorAll('[' + attribute + ']').forEach((el) => {
                 el.removeAttribute(attribute);
             });
         }
@@ -3152,13 +3084,14 @@ padding-top: 4px;
         timer = setTimeout(apply, 150);
     }
 
-    const observer = new MutationObserver(records => {
+    const observer = new MutationObserver((records) => {
         if (!isClassicProfile() && !active) return;
 
-        const relevant = records.some(record => {
-            const target = record.target.nodeType === 1
-                ? record.target
-                : record.target.parentElement;
+        const relevant = records.some((record) => {
+            const target =
+                record.target.nodeType === 1
+                    ? record.target
+                    : record.target.parentElement;
 
             return target && !isCustom(target);
         });
@@ -3171,21 +3104,14 @@ padding-top: 4px;
         subtree: true,
         characterData: true,
         attributes: true,
-        attributeFilter: [
-            'aria-label',
-            'aria-selected',
-            'aria-current'
-        ]
+        attributeFilter: ['aria-label', 'aria-selected', 'aria-current'],
     });
 
     const rootObserver = new MutationObserver(schedule);
 
     rootObserver.observe(root, {
         attributes: true,
-        attributeFilter: [
-            'data-gof-active',
-            'data-gof-profile'
-        ]
+        attributeFilter: ['data-gof-active', 'data-gof-profile'],
     });
 
     setInterval(() => {
@@ -3205,9 +3131,7 @@ padding-top: 4px;
 
     schedule();
 
-    console.info(
-        '[Good Old Facebook] Alpha 4.1.2 profile refinement loaded'
-    );
+    console.info('[Good Old Facebook] Alpha 4.1.2 profile refinement loaded');
 })();
 
 (() => {
@@ -3260,21 +3184,25 @@ padding-top: 4px;
             return;
         }
 
-        document.querySelectorAll(
-            '[role="main"] button, [role="main"] [role="button"]'
-        ).forEach(button => {
-            const name = (
-                button.getAttribute('aria-label') ||
-                button.textContent ||
-                ''
-            ).trim().toLowerCase();
+        document
+            .querySelectorAll(
+                '[role="main"] button, [role="main"] [role="button"]',
+            )
+            .forEach((button) => {
+                const name = (
+                    button.getAttribute('aria-label') ||
+                    button.textContent ||
+                    ''
+                )
+                    .trim()
+                    .toLowerCase();
 
-            if (name === 'save' || name === 'cancel') {
-                button.setAttribute('data-gof-edit-button', name);
-            } else {
-                button.removeAttribute('data-gof-edit-button');
-            }
-        });
+                if (name === 'save' || name === 'cancel') {
+                    button.setAttribute('data-gof-edit-button', name);
+                } else {
+                    button.removeAttribute('data-gof-edit-button');
+                }
+            });
     }
 
     const observer = new MutationObserver(apply);
@@ -3282,7 +3210,7 @@ padding-top: 4px;
     observer.observe(document.body, {
         childList: true,
         subtree: true,
-        characterData: true
+        characterData: true,
     });
 
     apply();
@@ -3347,71 +3275,75 @@ padding-top: 4px;
         Info: /^about$/i,
         Photos: /^photos$/i,
         Friends: /^friends$/i,
-        More: /^more$/i
+        More: /^more$/i,
     };
 
-    document.addEventListener('click', event => {
-        const tab = event.target.closest(
-            '#gof-profile-tabs [data-tab]'
-        );
+    document.addEventListener(
+        'click',
+        (event) => {
+            const tab = event.target.closest('#gof-profile-tabs [data-tab]');
 
-        if (!tab) return;
+            if (!tab) return;
 
-        if (event.ctrlKey || event.metaKey || event.shiftKey) {
-            return;
-        }
-
-        const name = tab.dataset.tab;
-        const pattern = patterns[name];
-
-        if (!pattern) return;
-
-        event.preventDefault();
-        event.stopImmediatePropagation();
-
-        const nativeTabs = [...document.querySelectorAll(
-            '[role="tablist"]'
-        )].find(el =>
-            !el.closest('[id^="gof-"]') &&
-            /about/i.test(el.textContent) &&
-            /friends/i.test(el.textContent) &&
-            /photos/i.test(el.textContent)
-        );
-
-        const native = [...(nativeTabs?.querySelectorAll(
-            'a[href],[role="tab"],[role="button"],button'
-        ) || [])].find(el =>
-            pattern.test(el.textContent.trim()) ||
-            pattern.test(el.getAttribute('aria-label') || '')
-        );
-
-        if (name === 'More') {
-            if (nativeTabs && native) {
-                nativeTabs.removeAttribute(
-                    'data-gof-native-control'
-                );
-
-                native.click();
+            if (event.ctrlKey || event.metaKey || event.shiftKey) {
+                return;
             }
 
-            return;
-        }
+            const name = tab.dataset.tab;
+            const pattern = patterns[name];
 
-        const href =
-            native?.getAttribute('href') ||
-            native?.closest('a[href]')?.getAttribute('href') ||
-            native?.querySelector('a[href]')?.getAttribute('href') ||
-            tab.getAttribute('href');
+            if (!pattern) return;
 
-        if (href && href !== '#') {
-            window.location.assign(href);
-            return;
-        }
+            event.preventDefault();
+            event.stopImmediatePropagation();
 
-        if (native) {
-            native.click();
-        }
-    }, true);
+            const nativeTabs = [
+                ...document.querySelectorAll('[role="tablist"]'),
+            ].find(
+                (el) =>
+                    !el.closest('[id^="gof-"]') &&
+                    /about/i.test(el.textContent) &&
+                    /friends/i.test(el.textContent) &&
+                    /photos/i.test(el.textContent),
+            );
+
+            const native = [
+                ...(nativeTabs?.querySelectorAll(
+                    'a[href],[role="tab"],[role="button"],button',
+                ) || []),
+            ].find(
+                (el) =>
+                    pattern.test(el.textContent.trim()) ||
+                    pattern.test(el.getAttribute('aria-label') || ''),
+            );
+
+            if (name === 'More') {
+                if (nativeTabs && native) {
+                    nativeTabs.removeAttribute('data-gof-native-control');
+
+                    native.click();
+                }
+
+                return;
+            }
+
+            const href =
+                native?.getAttribute('href') ||
+                native?.closest('a[href]')?.getAttribute('href') ||
+                native?.querySelector('a[href]')?.getAttribute('href') ||
+                tab.getAttribute('href');
+
+            if (href && href !== '#') {
+                window.location.assign(href);
+                return;
+            }
+
+            if (native) {
+                native.click();
+            }
+        },
+        true,
+    );
 })();
 
 (() => {
@@ -3422,7 +3354,7 @@ padding-top: 4px;
         ['Following', 'following'],
         ['Events', 'events'],
         ['Reviews given', 'reviews_given'],
-        ['Groups', 'groups']
+        ['Groups', 'groups'],
     ];
 
     const style = document.createElement('style');
@@ -3462,11 +3394,11 @@ padding-top: 4px;
     function closeMenu() {
         document.getElementById('gof-more-menu')?.remove();
 
-        document.querySelectorAll(
-            '#gof-profile-tabs [aria-expanded="true"]'
-        ).forEach(tab => {
-            tab.setAttribute('aria-expanded', 'false');
-        });
+        document
+            .querySelectorAll('#gof-profile-tabs [aria-expanded="true"]')
+            .forEach((tab) => {
+                tab.setAttribute('aria-expanded', 'false');
+            });
     }
 
     function profileURL(section) {
@@ -3524,10 +3456,8 @@ padding-top: 4px;
         const rect = tab.getBoundingClientRect();
 
         menu.style.top = rect.bottom + 'px';
-        menu.style.left = Math.max(
-            0,
-            Math.min(rect.left, innerWidth - 180)
-        ) + 'px';
+        menu.style.left =
+            Math.max(0, Math.min(rect.left, innerWidth - 180)) + 'px';
 
         document.body.appendChild(menu);
 
@@ -3535,30 +3465,34 @@ padding-top: 4px;
         tab.setAttribute('aria-haspopup', 'menu');
     }
 
-    window.addEventListener('click', event => {
-        if (!document.documentElement.hasAttribute('data-gof-profile')) {
-            closeMenu();
-            return;
-        }
+    window.addEventListener(
+        'click',
+        (event) => {
+            if (!document.documentElement.hasAttribute('data-gof-profile')) {
+                closeMenu();
+                return;
+            }
 
-        const tab = event.target.closest(
-            '#gof-profile-tabs .gof-profile-tab'
-        );
+            const tab = event.target.closest(
+                '#gof-profile-tabs .gof-profile-tab',
+            );
 
-        if (tab && tab.textContent.trim().toLowerCase() === 'more') {
-            event.preventDefault();
-            event.stopImmediatePropagation();
+            if (tab && tab.textContent.trim().toLowerCase() === 'more') {
+                event.preventDefault();
+                event.stopImmediatePropagation();
 
-            openMenu(tab);
-            return;
-        }
+                openMenu(tab);
+                return;
+            }
 
-        if (!event.target.closest('#gof-more-menu')) {
-            closeMenu();
-        }
-    }, true);
+            if (!event.target.closest('#gof-more-menu')) {
+                closeMenu();
+            }
+        },
+        true,
+    );
 
-    window.addEventListener('keydown', event => {
+    window.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') closeMenu();
     });
 
@@ -3606,23 +3540,22 @@ padding-top: 4px;
             return;
         }
 
-        document.querySelectorAll(
-            '[role="main"] button, [role="main"] [role="button"]'
-        ).forEach(button => {
-            const names = [
-                button.getAttribute('aria-label'),
-                button.textContent
-            ].filter(Boolean);
+        document
+            .querySelectorAll(
+                '[role="main"] button, [role="main"] [role="button"]',
+            )
+            .forEach((button) => {
+                const names = [
+                    button.getAttribute('aria-label'),
+                    button.textContent,
+                ].filter(Boolean);
 
-            const match = names.some(name =>
-                /^(Filters|Manage posts)$/i.test(name.trim())
-            );
+                const match = names.some((name) =>
+                    /^(Filters|Manage posts)$/i.test(name.trim()),
+                );
 
-            button.toggleAttribute(
-                'data-gof-management-button',
-                match
-            );
-        });
+                button.toggleAttribute('data-gof-management-button', match);
+            });
     }
 
     const observer = new MutationObserver(apply);
@@ -3630,7 +3563,7 @@ padding-top: 4px;
     observer.observe(document.body, {
         childList: true,
         subtree: true,
-        characterData: true
+        characterData: true,
     });
 
     apply();
@@ -3711,48 +3644,54 @@ padding-top: 4px;
             return;
         }
 
-        document.querySelectorAll(
-            '[role="dialog"],[aria-modal="true"]'
-        ).forEach(dialog => {
-            if (!/Post filters|Manage posts/i.test(dialog.textContent)) {
-                return;
-            }
-
-            dialog.querySelectorAll(
-                'button,[role="button"],[role="combobox"]'
-            ).forEach(button => {
-                const names = [
-                    button.getAttribute('aria-label'),
-                    button.textContent
-                ].filter(Boolean).map(name => name.trim());
-
-                const primary = names.some(name =>
-                    /^(Done|Next|Save|Apply)$/i.test(name)
-                );
-
-                const secondary = names.some(name =>
-                    /^(Filters|Cancel|Close|Year|Month|Day|Anyone|All posts)$/i.test(name)
-                );
-
-                if (primary) {
-                    button.setAttribute(
-                        'data-gof-dialog-control', 'primary'
-                    );
-                } else if (
-                    secondary ||
-                    button.hasAttribute('aria-haspopup') ||
-                    button.getAttribute('role') === 'combobox'
-                ) {
-                    button.setAttribute(
-                        'data-gof-dialog-control', 'secondary'
-                    );
-                } else {
-                    button.removeAttribute(
-                        'data-gof-dialog-control'
-                    );
+        document
+            .querySelectorAll('[role="dialog"],[aria-modal="true"]')
+            .forEach((dialog) => {
+                if (!/Post filters|Manage posts/i.test(dialog.textContent)) {
+                    return;
                 }
+
+                dialog
+                    .querySelectorAll(
+                        'button,[role="button"],[role="combobox"]',
+                    )
+                    .forEach((button) => {
+                        const names = [
+                            button.getAttribute('aria-label'),
+                            button.textContent,
+                        ]
+                            .filter(Boolean)
+                            .map((name) => name.trim());
+
+                        const primary = names.some((name) =>
+                            /^(Done|Next|Save|Apply)$/i.test(name),
+                        );
+
+                        const secondary = names.some((name) =>
+                            /^(Filters|Cancel|Close|Year|Month|Day|Anyone|All posts)$/i.test(
+                                name,
+                            ),
+                        );
+
+                        if (primary) {
+                            button.setAttribute(
+                                'data-gof-dialog-control',
+                                'primary',
+                            );
+                        } else if (
+                            secondary ||
+                            button.hasAttribute('aria-haspopup') ||
+                            button.getAttribute('role') === 'combobox'
+                        ) {
+                            button.setAttribute(
+                                'data-gof-dialog-control',
+                                'secondary',
+                            );
+                        } else {
+                            button.removeAttribute('data-gof-dialog-control');
+                        }
+                    });
             });
-        });
     }
 
     const observer = new MutationObserver(apply);
@@ -3760,7 +3699,7 @@ padding-top: 4px;
     observer.observe(document.body, {
         childList: true,
         subtree: true,
-        characterData: true
+        characterData: true,
     });
 
     apply();
@@ -3873,7 +3812,7 @@ padding-top: 4px;
             return;
         }
 
-        document.querySelectorAll('[role="main"] div').forEach(el => {
+        document.querySelectorAll('[role="main"] div').forEach((el) => {
             const r = el.getBoundingClientRect();
 
             const match =
@@ -3890,7 +3829,7 @@ padding-top: 4px;
 
     observer.observe(document.body, {
         childList: true,
-        subtree: true
+        subtree: true,
     });
 
     window.addEventListener('resize', apply);
@@ -3946,7 +3885,7 @@ padding-top: 4px;
         }
 
         const cover = document.querySelector(
-            '[role="button"][aria-label="Edit cover photo" i]'
+            '[role="button"][aria-label="Edit cover photo" i]',
         );
 
         if (!cover) return;
@@ -3980,7 +3919,7 @@ padding-top: 4px;
 
     observer.observe(document.body, {
         childList: true,
-        subtree: true
+        subtree: true,
     });
 
     window.addEventListener('resize', schedule);
@@ -4126,30 +4065,30 @@ padding-top: 4px;
             return;
         }
 
-        document.querySelectorAll(
-            'h2,h3,[role="heading"]'
-        ).forEach(heading => {
-            if (!/^(Personal details|Contact info|Highlights|Friends|Photos|Life events)$/i
-                .test(heading.textContent.trim())) return;
-
-            let parent = heading.parentElement;
-
-            for (let i = 0; parent && i < 7; i++) {
-                const r = parent.getBoundingClientRect();
-
+        document
+            .querySelectorAll('h2,h3,[role="heading"]')
+            .forEach((heading) => {
                 if (
-                    r.width >= 250 &&
-                    r.width <= 400 &&
-                    r.height >= 80
-                ) {
-                    heading.setAttribute('data-gof-sidebar-heading', '');
-                    parent.setAttribute('data-gof-sidebar-card', '');
-                    break;
-                }
+                    !/^(Personal details|Contact info|Highlights|Friends|Photos|Life events)$/i.test(
+                        heading.textContent.trim(),
+                    )
+                )
+                    return;
 
-                parent = parent.parentElement;
-            }
-        });
+                let parent = heading.parentElement;
+
+                for (let i = 0; parent && i < 7; i++) {
+                    const r = parent.getBoundingClientRect();
+
+                    if (r.width >= 250 && r.width <= 400 && r.height >= 80) {
+                        heading.setAttribute('data-gof-sidebar-heading', '');
+                        parent.setAttribute('data-gof-sidebar-card', '');
+                        break;
+                    }
+
+                    parent = parent.parentElement;
+                }
+            });
     }
 
     let timer;
@@ -4161,7 +4100,7 @@ padding-top: 4px;
 
     new MutationObserver(schedule).observe(document.body, {
         childList: true,
-        subtree: true
+        subtree: true,
     });
 
     apply();
@@ -4225,41 +4164,50 @@ padding-top: 4px;
 
     const root = document.documentElement;
 
-    const datePattern = /^(Just now|Yesterday|Today|\d+\s*(s|m|h|d|w|y|seconds?|minutes?|hours?|days?|weeks?|months?|years?|min|hrs?)(?:\s+ago)?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,\s*\d{4})?)(?:\s+at\s+.+)?$/i;
+    const datePattern =
+        /^(Just now|Yesterday|Today|\d+\s*(s|m|h|d|w|y|seconds?|minutes?|hours?|days?|weeks?|months?|years?|min|hrs?)(?:\s+ago)?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,\s*\d{4})?)(?:\s+at\s+.+)?$/i;
 
     function apply() {
         if (!root.hasAttribute('data-gof-active')) return;
 
         if (root.hasAttribute('data-gof-profile')) {
-            document.querySelectorAll(
-                'h2,h3,[role="heading"]'
-            ).forEach(heading => {
-                if (heading.textContent.trim() === 'Posts') {
-                    heading.setAttribute(
-                        'data-gof-wall-heading', ''
-                    );
-                }
-            });
+            document
+                .querySelectorAll('h2,h3,[role="heading"]')
+                .forEach((heading) => {
+                    if (heading.textContent.trim() === 'Posts') {
+                        heading.setAttribute('data-gof-wall-heading', '');
+                    }
+                });
         }
 
-        document.querySelectorAll(
-            'a[href] [aria-labelledby], a[href][aria-labelledby]'
-        ).forEach(element => {
-            const ids = element.getAttribute('aria-labelledby')
-                .trim().split(/\s+/);
+        document
+            .querySelectorAll(
+                'a[href] [aria-labelledby], a[href][aria-labelledby]',
+            )
+            .forEach((element) => {
+                const ids = element
+                    .getAttribute('aria-labelledby')
+                    .trim()
+                    .split(/\s+/);
 
-            const date = ids.map(id =>
-                document.getElementById(id)?.textContent.trim() || ''
-            ).join(' ').replace(/\s+/g, ' ').trim();
+                const date = ids
+                    .map(
+                        (id) =>
+                            document.getElementById(id)?.textContent.trim() ||
+                            '',
+                    )
+                    .join(' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
 
-            if (!datePattern.test(date)) return;
+                if (!datePattern.test(date)) return;
 
-            const link = element.closest('a[href]');
+                const link = element.closest('a[href]');
 
-            if (link) {
-                link.setAttribute('data-gof-wall-timestamp', '');
-            }
-        });
+                if (link) {
+                    link.setAttribute('data-gof-wall-timestamp', '');
+                }
+            });
     }
 
     let pending = false;
@@ -4280,7 +4228,7 @@ padding-top: 4px;
         subtree: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ['aria-labelledby']
+        attributeFilter: ['aria-labelledby'],
     });
 
     new MutationObserver(schedule).observe(root, {
@@ -4288,8 +4236,8 @@ padding-top: 4px;
         attributeFilter: [
             'data-gof-active',
             'data-gof-home',
-            'data-gof-profile'
-        ]
+            'data-gof-profile',
+        ],
     });
 
     apply();
@@ -4329,16 +4277,20 @@ padding-top: 4px;
     function fixSidebar() {
         if (!document.documentElement.hasAttribute('data-gof-profile')) return;
 
-        document.querySelectorAll('h2, h3, [role="heading"]').forEach(el => {
+        document.querySelectorAll('h2, h3, [role="heading"]').forEach((el) => {
             if (/^(Highlights|Friends|Photos)$/i.test(el.textContent.trim())) {
                 el.setAttribute('data-gof-sidebar-heading', '');
             }
         });
 
-        document.querySelectorAll('button, [role="button"]').forEach(el => {
+        document.querySelectorAll('button, [role="button"]').forEach((el) => {
             const text = el.getAttribute('aria-label') || el.textContent.trim();
 
-            if (/^(Add highlights|Add to highlights|Edit highlights|New highlight)$/i.test(text)) {
+            if (
+                /^(Add highlights|Add to highlights|Edit highlights|New highlight)$/i.test(
+                    text,
+                )
+            ) {
                 el.setAttribute('data-gof-highlights-button', '');
             }
         });
@@ -4363,39 +4315,44 @@ padding-top: 4px;
 (() => {
     'use strict';
 
-    document.addEventListener('click', e => {
-        if (!document.documentElement.hasAttribute('data-gof-profile')) return;
+    document.addEventListener(
+        'click',
+        (e) => {
+            if (!document.documentElement.hasAttribute('data-gof-profile'))
+                return;
 
-        const button = e.target.closest(
-            '[role="button"][aria-label^="Comment on" i]'
-        );
-
-        if (!button) return;
-
-        let parent = button.parentElement;
-
-        while (parent && parent !== document.body) {
-            const editors = parent.querySelectorAll(
-                '[contenteditable="true"][role="textbox"]'
+            const button = e.target.closest(
+                '[role="button"][aria-label^="Comment on" i]',
             );
 
-            if (editors.length === 1) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
+            if (!button) return;
 
-                editors[0].focus();
-                editors[0].scrollIntoView({
-                    block: 'nearest'
-                });
+            let parent = button.parentElement;
 
-                return;
+            while (parent && parent !== document.body) {
+                const editors = parent.querySelectorAll(
+                    '[contenteditable="true"][role="textbox"]',
+                );
+
+                if (editors.length === 1) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+
+                    editors[0].focus();
+                    editors[0].scrollIntoView({
+                        block: 'nearest',
+                    });
+
+                    return;
+                }
+
+                if (editors.length > 1) break;
+
+                parent = parent.parentElement;
             }
-
-            if (editors.length > 1) break;
-
-            parent = parent.parentElement;
-        }
-    }, true);
+        },
+        true,
+    );
 })();
 
 (() => {
@@ -4424,25 +4381,26 @@ padding-top: 4px;
     function fixCommentContainers() {
         if (!document.documentElement.hasAttribute('data-gof-profile')) return;
 
-        document.querySelectorAll(
-            '[contenteditable="true"][role="textbox"]'
-        ).forEach(editor => {
-            let parent = editor.parentElement;
+        document
+            .querySelectorAll('[contenteditable="true"][role="textbox"]')
+            .forEach((editor) => {
+                let parent = editor.parentElement;
 
-            for (let i = 0; parent && i < 7; i++) {
-                const css = getComputedStyle(parent);
+                for (let i = 0; parent && i < 7; i++) {
+                    const css = getComputedStyle(parent);
 
-                if (
-                    parseFloat(css.borderTopLeftRadius) >= 8 &&
-                    parent.querySelectorAll('[contenteditable="true"]').length === 1
-                ) {
-                    parent.setAttribute('data-gof-comment-container', '');
-                    break;
+                    if (
+                        parseFloat(css.borderTopLeftRadius) >= 8 &&
+                        parent.querySelectorAll('[contenteditable="true"]')
+                            .length === 1
+                    ) {
+                        parent.setAttribute('data-gof-comment-container', '');
+                        break;
+                    }
+
+                    parent = parent.parentElement;
                 }
-
-                parent = parent.parentElement;
-            }
-        });
+            });
     }
 
     fixCommentContainers();
@@ -4539,4 +4497,3 @@ padding-top: 4px;
 
     document.head.appendChild(style);
 })();
-
