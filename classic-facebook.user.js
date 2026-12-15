@@ -1,10 +1,14 @@
 
- // ==UserScript==
+// ==UserScript==
 // @name         Good Old Facebook (2010)
 // @namespace    https://github.com/xavmamp/classic-facebook
-// @version      0.2.1
+// @version      0.2.2
 // @description  Restore the classic 2010 Facebook experience.
+// @author       Xavier Mampouya
 // @match        https://www.facebook.com/*
+// @match        https://facebook.com/*
+// @updateURL    https://raw.githubusercontent.com/xavmamp/classic-facebook/refs/heads/good-old-facebook/classic-facebook.user.js
+// @downloadURL  https://raw.githubusercontent.com/xavmamp/classic-facebook/refs/heads/good-old-facebook/classic-facebook.user.js
 // @run-at       document-idle
 // @grant        none
 // ==/UserScript==
@@ -13,6 +17,7 @@
     'use strict';
 
     const root = document.documentElement;
+
     let enabled = true;
     let timer;
     let observer;
@@ -25,9 +30,13 @@
 
     const css = `
 
+        /* Page background */
+
         html[data-gof-home] body {
             background: #ffffff !important;
         }
+
+        /* Classic theme variables */
 
         html[data-gof-home] [role="main"] {
             --wash: #ffffff;
@@ -35,13 +44,19 @@
             --card-background: #ffffff;
             --primary-text: #333333;
             --secondary-text: #666666;
+            --primary-icon: #333333;
+            --secondary-icon: #666666;
+            --divider: #d8dfea;
             --comment-background: #eceff5;
+            --input-background: #ffffff;
             --blue-link: #3b5998;
             --card-corner-radius: 0px;
             --media-corner-radius: 0px;
             --font-family-default: Tahoma, Arial, sans-serif;
 
             font-family: Tahoma, Arial, sans-serif !important;
+            font-size: 11px !important;
+            color: #333333 !important;
         }
 
         /* News Feed */
@@ -58,6 +73,8 @@
             box-shadow: none !important;
             border-bottom: 1px solid #d8dfea !important;
             background: #ffffff !important;
+            margin-bottom: 8px !important;
+            padding-bottom: 8px !important;
         }
 
         html[data-gof-home] [data-gof-feed] img {
@@ -66,6 +83,42 @@
 
         html[data-gof-home] [data-gof-feed] [dir="auto"] {
             font-family: Tahoma, Arial, sans-serif !important;
+        }
+
+        html[data-gof-home] [role="article"] [dir="auto"] {
+            font-family: Tahoma, Arial, sans-serif !important;
+            font-size: 12px !important;
+            line-height: 1.4 !important;
+        }
+
+        /* Remove modern Stories */
+
+        html[data-gof-home] [role="region"][aria-label^="Stories" i] {
+            display: none !important;
+        }
+
+        /* Square profile pictures */
+
+        html[data-gof-home] [role="main"] svg:has(image) {
+            border-radius: 0 !important;
+        }
+
+        html[data-gof-home] [role="main"] svg:has(image) image {
+            clip-path: none !important;
+            mask: none !important;
+        }
+
+        /* Classic status composer */
+
+        html[data-gof-home] [role="region"][aria-label^="Create" i] {
+            background: #f2f2f2 !important;
+            border: 1px solid #d8dfea !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+        }
+
+        html[data-gof-home] [role="region"][aria-label^="Create" i] [role="button"] {
+            border-radius: 0 !important;
         }
 
         /* Hide modern navigation */
@@ -119,16 +172,20 @@
             letter-spacing: -1.5px;
         }
 
+        /* Classic search field */
+
         #gof-header form {
             display: flex;
             flex: 1;
             max-width: 320px;
+            min-width: 100px;
         }
 
         #gof-header input {
+            box-sizing: border-box;
             width: 100%;
             min-width: 0;
-            height: 24px;
+            height: 22px;
             border: 1px solid #29447e;
             border-radius: 0;
             background: #ffffff;
@@ -140,6 +197,13 @@
         #gof-header button {
             font: 11px Tahoma, Arial, sans-serif;
             cursor: pointer;
+        }
+
+        #gof-header form button {
+            background: #eceff5;
+            color: #333333;
+            border: 1px solid #29447e;
+            border-radius: 0;
         }
 
         #gof-header .gof-spacer {
@@ -412,6 +476,8 @@
 
         const main = document.querySelector('[role="main"]');
 
+        // Support Facebook layouts without role="feed".
+
         const feed =
             main?.querySelector('[role="feed"]') ||
             document.querySelector('[role="feed"]') ||
@@ -419,8 +485,8 @@
 
         const banner = document.querySelector('[role="banner"]');
 
-        // Preserve the native interface if Facebook's
-        // required elements cannot be located.
+        // Preserve the native interface if required
+        // Facebook elements cannot be located.
 
         if (
             !main ||
