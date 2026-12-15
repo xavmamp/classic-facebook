@@ -1,8 +1,7 @@
-
 // ==UserScript==
 // @name         Good Old Facebook (2010)
 // @namespace    https://github.com/xavmamp/classic-facebook
-// @version      0.3.1
+// @version      0.4.0
 // @description  Recreate the classic 2010 Facebook experience.
 // @author       Xavier Mampouya
 // @match        https://www.facebook.com/*
@@ -16,32 +15,41 @@
 (() => {
     'use strict';
 
+    // ========================================
+    // 1. CONFIGURATION
+    // ========================================
+
     const root = document.documentElement;
     const owned = new Set();
 
     let enabled = true;
     let timer = null;
-    let profile = null;
+    let lastURL = location.href;
+    let profile = { name: '', photo: '' };
 
-    // ========================================
-    // 1. CONFIGURATION
-    // ========================================
+    const buttonSelector = 'button, [role="button"]';
 
-    const config = {
-        desktopWidth: 1050,
-        updateDelay: 180,
-        navigationInterval: 500,
+    const selectors = {
+        main: '[role="main"]',
+        feed: '[role="feed"]',
+        banner: '[role="banner"]',
 
-        selectors: {
-            main: '[role="main"]',
-            feed: '[role="feed"]',
-            article: '[role="article"]',
-            banner: '[role="banner"]',
-            sidebar: '[role="navigation"][aria-label^="Shortcut" i]',
-            stories: '[role="region"][aria-label^="Stories" i]',
-            composer: '[role="region"][aria-label^="Create" i]',
-            dialog: '[role="dialog"], [aria-modal="true"]'
-        }
+        sidebar:
+            '[role="navigation"][aria-label^="Shortcut" i]',
+
+        composer:
+            '[role="region"][aria-label^="Create" i]',
+
+        dialog:
+            '[role="dialog"], [aria-modal="true"]',
+
+        comment:
+            '[role="button"][aria-label^="Comment on " i], ' +
+            'button[aria-label^="Comment on " i]',
+
+        share:
+            '[role="button"][aria-label^="Share " i], ' +
+            'button[aria-label^="Share " i]'
     };
 
     // ========================================
@@ -50,14 +58,16 @@
 
     const css = `
 
-        /* Classic theme */
+        /* Persistent classic theme */
 
-        html[data-gof-home] {
+        html[data-gof-active] {
             color-scheme: light !important;
 
             --wash: #ffffff !important;
             --web-wash: #ffffff !important;
             --card-background: #ffffff !important;
+            --surface-background: #ffffff !important;
+            --popover-background: #ffffff !important;
             --primary-text: #333333 !important;
             --secondary-text: #666666 !important;
             --primary-icon: #333333 !important;
@@ -68,27 +78,27 @@
             --blue-link: #3b5998 !important;
             --card-corner-radius: 0px !important;
             --media-corner-radius: 0px !important;
+            --secondary-button-background: #eceff5 !important;
         }
 
-        html[data-gof-home] body {
+        html[data-gof-active] body {
             background: #ffffff !important;
         }
 
-        html[data-gof-home] [role="main"] {
+        html[data-gof-active] [role="main"],
+        html[data-gof-active] [data-gof-dialog] {
             font-family: Tahoma, Arial, sans-serif !important;
-            font-size: 11px !important;
             color: #333333 !important;
 
-            --primary-text: #333333;
-            --secondary-text: #666666;
-            --primary-icon: #333333;
-            --secondary-icon: #666666;
-            --card-background: #ffffff;
-            --blue-link: #3b5998;
-            --font-family-default: Tahoma, Arial, sans-serif;
+            --primary-text: #333333 !important;
+            --secondary-text: #666666 !important;
+            --card-background: #ffffff !important;
+            --comment-background: #eceff5 !important;
+            --blue-link: #3b5998 !important;
+            --font-family-default: Tahoma, Arial, sans-serif !important;
         }
 
-        /* Hide redundant modern elements */
+        /* Homepage layout */
 
         html[data-gof-home] [data-gof-banner],
         html[data-gof-home] [data-gof-native-rail] {
@@ -100,8 +110,11 @@
             display: none !important;
         }
 
-        html[data-gof-home] [data-gof-floating] {
-            display: none !important;
+        html[data-gof-home] [data-gof-feed] {
+            width: 100% !important;
+            max-width: 540px !important;
+            min-width: 0 !important;
+            margin-inline: auto !important;
         }
 
         /* Shared classic components */
@@ -110,14 +123,13 @@
         #gof-left,
         #gof-right,
         #gof-publisher,
-        #gof-feed-heading,
-        #gof-modern-toggle {
+        #gof-feed-heading {
             box-sizing: border-box;
             font: 11px Tahoma, Arial, sans-serif;
             color: #333333;
         }
 
-        /* Classic navigation bar */
+        /* Classic navigation */
 
         #gof-header {
             position: fixed;
@@ -212,18 +224,11 @@
             font: 11px Tahoma, Arial, sans-serif;
         }
 
-        #gof-header .gof-spacer {
+        .gof-spacer {
             flex: 1;
         }
 
-        /* Three-column layout */
-
-        html[data-gof-home] [data-gof-feed] {
-            width: 100% !important;
-            max-width: 540px !important;
-            margin-inline: auto !important;
-            min-width: 0 !important;
-        }
+        /* Classic sidebars */
 
         #gof-left,
         #gof-right {
@@ -340,7 +345,6 @@
 
         #gof-feed-heading strong {
             font-size: 16px;
-            color: #333333;
         }
 
         #gof-feed-heading a {
@@ -408,10 +412,6 @@
             cursor: text;
         }
 
-        .gof-status-field:focus {
-            outline: 1px solid #3b5998;
-        }
-
         .gof-publisher-footer {
             display: flex;
             justify-content: flex-end;
@@ -432,12 +432,6 @@
             background: #3b5998;
         }
 
-        /*
-         * Keep the native composer mounted.
-         * Only hide it visually after the replacement
-         * controls have been created successfully.
-         */
-
         html[data-gof-home] [data-gof-composer] {
             position: absolute !important;
             width: 1px !important;
@@ -448,115 +442,238 @@
             clip-path: inset(50%) !important;
         }
 
-        /* News Feed posts */
+        /* ====================================
+           CLASSIC NEWS FEED
+           ==================================== */
 
-        html[data-gof-home]
-        [data-gof-feed] [role="article"] {
+        html[data-gof-active] [data-gof-post] {
             background: #ffffff !important;
             border-radius: 0 !important;
             box-shadow: none !important;
             border-bottom: 1px solid #d8dfea !important;
-            margin-bottom: 5px !important;
-            padding-bottom: 5px !important;
+            padding-bottom: 6px !important;
+            margin-bottom: 6px !important;
+
+            --primary-text: #333333 !important;
+            --secondary-text: #808080 !important;
+            --blue-link: #3b5998 !important;
+            --comment-background: #eceff5 !important;
+            --card-corner-radius: 0px !important;
+            --media-corner-radius: 0px !important;
         }
 
-        html[data-gof-home]
-        [role="article"] [dir="auto"] {
+        html[data-gof-active]
+        [data-gof-post] [dir="auto"]:not([contenteditable]) {
             font-family: Tahoma, Arial, sans-serif !important;
             font-size: 12px !important;
-            line-height: 1.35 !important;
+            line-height: 1.4 !important;
         }
 
-        /* Classic blue usernames */
+        /* Classic blue links */
 
-        html[data-gof-home]
-        [data-gof-post-author],
-
-        html[data-gof-home]
-        [data-gof-post-author] *,
-
-        html[data-gof-home]
-        [role="article"] a[href],
-
-        html[data-gof-home]
-        [role="article"] a[href] span,
-
-        html[data-gof-home]
-        [role="article"] a[href] strong {
+        html[data-gof-active] [data-gof-post] a[href],
+        html[data-gof-active] [data-gof-post] a[href] span,
+        html[data-gof-active] [data-gof-post] a[href] strong,
+        html[data-gof-active] [data-gof-post] [role="link"] {
             color: #3b5998 !important;
         }
 
-        html[data-gof-home]
-        [data-gof-post-author] {
-            font-weight: bold !important;
-        }
-
-        html[data-gof-home]
-        [role="article"] a[href]:hover {
+        html[data-gof-active] [data-gof-post] a:hover {
             text-decoration: underline !important;
         }
 
-        /* Post timestamps */
+        /* Author names */
 
-        html[data-gof-home]
-        [data-gof-timestamp],
+        html[data-gof-active]
+        [data-gof-post] [data-gof-post-author],
 
-        html[data-gof-home]
-        [data-gof-timestamp] * {
+        html[data-gof-active]
+        [data-gof-post] [data-gof-post-author] * {
+            color: #3b5998 !important;
+            font-family: Tahoma, Arial, sans-serif !important;
+            font-size: 12px !important;
+            font-weight: bold !important;
+        }
+
+        /* Timestamps */
+
+        html[data-gof-active]
+        [data-gof-post] [data-gof-timestamp],
+
+        html[data-gof-active]
+        [data-gof-post] [data-gof-timestamp] * {
             color: #808080 !important;
+            font-family: Tahoma, Arial, sans-serif !important;
             font-size: 11px !important;
             font-weight: normal !important;
+            text-decoration: none !important;
         }
 
         /* Square avatars and media */
 
-        html[data-gof-home]
-        [data-gof-feed] img {
+        html[data-gof-active] [data-gof-post] img,
+        html[data-gof-active] [data-gof-post] video,
+        html[data-gof-active] [data-gof-media] {
             border-radius: 0 !important;
         }
 
-        html[data-gof-home]
-        [data-gof-feed] svg:has(image) {
+        html[data-gof-active] [data-gof-avatar] {
             border-radius: 0 !important;
             overflow: hidden !important;
         }
 
-        html[data-gof-home]
-        [data-gof-feed] svg:has(image) image,
-
-        html[data-gof-home]
-        [data-gof-feed] svg:has(image) g {
+        html[data-gof-active] [data-gof-avatar] image,
+        html[data-gof-active] [data-gof-avatar] g {
             clip-path: none !important;
             mask: none !important;
         }
 
-        html[data-gof-home]
-        [data-gof-feed] button,
-
-        html[data-gof-home]
-        [data-gof-feed] [role="button"] {
-            border-radius: 0 !important;
+        html[data-gof-active]
+        svg[data-gof-avatar] circle {
+            visibility: hidden !important;
         }
 
-        /* Native dialog compatibility */
+        /* ====================================
+           CLASSIC ACTION TOOLBAR
+           ==================================== */
 
-        html[data-gof-home][data-gof-modal]
-        #gof-header,
+        html[data-gof-active] [data-gof-actions] {
+            background: #ffffff !important;
+            border-top: 1px solid #eeeeee !important;
+            box-shadow: none !important;
+        }
 
-        html[data-gof-home][data-gof-modal]
-        #gof-left,
+        /*
+         * Keep the original Facebook button.
+         * Its native event handlers remain attached.
+         *
+         * The existing icon and count are made
+         * visually transparent, not removed.
+         */
 
-        html[data-gof-home][data-gof-modal]
-        #gof-right,
+        html[data-gof-active] [data-gof-action] {
+            position: relative !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            min-height: 26px !important;
+            min-width: 0 !important;
+            padding: 3px 6px !important;
+            background: transparent !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            color: transparent !important;
+            cursor: pointer !important;
+        }
 
-        html[data-gof-home][data-gof-modal]
-        #gof-modern-toggle {
+        html[data-gof-active]
+        [data-gof-action] > * {
+            opacity: 0 !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-action]::after {
+            content: attr(data-gof-action-text);
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #3b5998 !important;
+            font: 11px Tahoma, Arial, sans-serif !important;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+        html[data-gof-active]
+        [data-gof-action]:hover::after {
+            text-decoration: underline;
+        }
+
+        html[data-gof-active]
+        [data-gof-action]:focus-visible {
+            outline: 1px solid #3b5998 !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-action="comment"]::before,
+
+        html[data-gof-active]
+        [data-gof-action="share"]::before {
+            content: "·";
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #808080;
+            font-size: 11px;
+            pointer-events: none;
+        }
+
+        html[data-gof-active]
+        [data-gof-action="like"] {
+            min-width: 40px !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-action="comment"] {
+            min-width: 68px !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-action="share"] {
+            min-width: 48px !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-action][data-gof-reacted]::after {
+            font-weight: bold !important;
+        }
+
+        /* Classic comments */
+
+        html[data-gof-active] [data-gof-comment] {
+            background: #eceff5 !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            padding: 5px !important;
+        }
+
+        html[data-gof-active] [data-gof-comment] * {
+            font-family: Tahoma, Arial, sans-serif !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-comment] a[href] {
+            color: #3b5998 !important;
+        }
+
+        html[data-gof-active] [data-gof-comment-input] {
+            background: #ffffff !important;
+            border: 1px solid #bdc7d8 !important;
+            border-radius: 0 !important;
+            color: #333333 !important;
+            font: 11px Tahoma, Arial, sans-serif !important;
+            min-height: 22px !important;
+            padding: 4px !important;
+            box-sizing: border-box !important;
+        }
+
+        /* Persistent classic dialogs */
+
+        html[data-gof-modal] #gof-header,
+        html[data-gof-modal] #gof-left,
+        html[data-gof-modal] #gof-right {
             visibility: hidden !important;
             pointer-events: none !important;
         }
 
-        html[data-gof-home] [data-gof-dialog] {
+        html[data-gof-active] [data-gof-dialog] {
             color-scheme: light !important;
+            background-color: #ffffff !important;
+            color: #333333 !important;
+            border-radius: 0 !important;
+            font-family: Tahoma, Arial, sans-serif !important;
 
             --card-background: #ffffff !important;
             --surface-background: #ffffff !important;
@@ -567,54 +684,113 @@
             --secondary-icon: #666666 !important;
             --divider: #d8dfea !important;
             --input-background: #ffffff !important;
-            --secondary-button-background: #eceff5 !important;
             --comment-background: #eceff5 !important;
-
-            background-color: #ffffff !important;
-            color: #333333 !important;
-            border-radius: 0 !important;
-            font-family: Tahoma, Arial, sans-serif !important;
+            --secondary-button-background: #eceff5 !important;
         }
 
-        html[data-gof-home]
+        html[data-gof-active]
         [data-gof-dialog] [contenteditable="true"] {
             background: #ffffff !important;
             color: #333333 !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-dialog] [aria-disabled="true"] {
+            --disabled-button-background: #e5e5e5 !important;
+            --disabled-text: #999999 !important;
+        }
+
+        /* ====================================
+           CLASSIC POPUP REFINEMENTS
+           ==================================== */
+
+        html[data-gof-active]
+        [data-gof-popup="share"] {
+            color-scheme: light !important;
+            background: #ffffff !important;
+            color: #333333 !important;
+            border: 1px solid #bdc7d8 !important;
+            border-radius: 0 !important;
+            box-shadow: 0 2px 8px #00000033 !important;
+
+            --card-background: #ffffff !important;
+            --surface-background: #ffffff !important;
+            --popover-background: #ffffff !important;
+            --primary-text: #333333 !important;
+            --secondary-text: #666666 !important;
+            --primary-icon: #3b5998 !important;
+            --secondary-icon: #3b5998 !important;
+            --hover-overlay: #eceff5 !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-popup="share"] span {
+            color: #333333 !important;
             font-family: Tahoma, Arial, sans-serif !important;
+            font-size: 12px !important;
         }
 
-        /* Modern view fallback */
-
-        #gof-modern-toggle {
-            position: fixed;
-            bottom: 8px;
-            left: 8px;
-            z-index: 1001;
-            background: #f2f2f2;
-            color: #666666;
-            border: 1px solid #d8dfea;
-            border-radius: 0;
-            padding: 4px 7px;
-            cursor: pointer;
-            font-size: 10px;
+        html[data-gof-active]
+        [data-gof-popup="share"] svg {
+            color: #3b5998 !important;
         }
 
-        #gof-modern-toggle:hover {
-            color: #3b5998;
-            background: #eceff5;
+        html[data-gof-active]
+        [data-gof-popup="share"] [role="button"]:hover {
+            background: #eceff5 !important;
+        }
+
+        /* Compact action toolbar */
+
+        html[data-gof-active] [data-gof-action] {
+            min-height: 24px !important;
+            padding: 2px 4px !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-action="like"] {
+            min-width: 34px !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-action="comment"] {
+            min-width: 58px !important;
+        }
+
+        html[data-gof-active]
+        [data-gof-action="share"] {
+            min-width: 40px !important;
+        }
+
+        /* Classic comment timestamps */
+
+        html[data-gof-active]
+        [data-gof-comment] [data-gof-timestamp],
+
+        html[data-gof-active]
+        [data-gof-comment] [data-gof-timestamp] * {
+            color: #808080 !important;
+            font-size: 11px !important;
+            font-weight: normal !important;
+        }
+
+        /* Classic comment links */
+
+        html[data-gof-active]
+        [data-gof-comment] [role="button"] {
+            color: #3b5998 !important;
+            font-size: 11px !important;
         }
 
         /* Responsive layout */
 
         @media (max-width: 1049px) {
-
             #gof-left,
             #gof-right {
                 display: none !important;
             }
 
-            html[data-gof-home]
-            [data-gof-native-rail] {
+            html[data-gof-home] [data-gof-native-rail] {
                 visibility: visible !important;
             }
 
@@ -624,7 +800,6 @@
         }
 
         @media (max-width: 700px) {
-
             #gof-header .gof-secondary-link,
             #gof-header .gof-spacer {
                 display: none !important;
@@ -652,8 +827,7 @@
 
         notifications:
             'M11 1a10 10 0 1 0 0 20 10 10 0 0 0 0-20z ' +
-            'M3 9h5l2 4-2 6-4-4z ' +
-            'M13 3l5 4-3 4-4-2z',
+            'M3 9h5l2 4-2 6-4-4z M13 3l5 4-3 4-4-2z',
 
         feed:
             'M2 2h18v18H2z M5 5v4h5V5z ' +
@@ -720,13 +894,10 @@
     }
 
     function link(text, href, className = '') {
-        const el = make('a', text, { href });
-
-        if (className) {
-            el.className = className;
-        }
-
-        return el;
+        return make('a', text, {
+            href,
+            class: className
+        });
     }
 
     function mount(el, parent = document.body, before = null) {
@@ -736,7 +907,13 @@
         return el;
     }
 
-    function isVisible(el) {
+    function mark(el, name, value = '') {
+        if (el && el.getAttribute(name) !== value) {
+            el.setAttribute(name, value);
+        }
+    }
+
+    function visible(el) {
         if (!el || !el.isConnected) {
             return false;
         }
@@ -752,9 +929,35 @@
         );
     }
 
-    function clear() {
+    function isOwned(el) {
+        return Boolean(el?.closest?.('[id^="gof-"]'));
+    }
+
+    function removeOwned(id) {
+        const el = document.getElementById(id);
+
+        if (el) {
+            owned.delete(el);
+            el.remove();
+        }
+    }
+
+    function clearAttributes(names) {
+        const query = names
+            .map(name => '[' + name + ']')
+            .join(',');
+
+        document.querySelectorAll(query).forEach(el => {
+            names.forEach(name => el.removeAttribute(name));
+        });
+    }
+
+    function isHomepage() {
+        return ['/', '/home.php'].includes(location.pathname);
+    }
+
+    function clearHomepage() {
         root.removeAttribute('data-gof-home');
-        root.removeAttribute('data-gof-modal');
 
         for (const el of owned) {
             el.remove();
@@ -762,26 +965,36 @@
 
         owned.clear();
 
-        const attributes = [
+        clearAttributes([
             'data-gof-feed',
             'data-gof-banner',
             'data-gof-native-rail',
             'data-gof-composer',
+            'data-gof-composer-fallback'
+        ]);
+    }
+
+    function clearAll() {
+        clearHomepage();
+
+        root.removeAttribute('data-gof-active');
+        root.removeAttribute('data-gof-modal');
+
+        clearAttributes([
+            'data-gof-post',
             'data-gof-post-author',
             'data-gof-timestamp',
+            'data-gof-actions',
+            'data-gof-action',
+            'data-gof-action-text',
+            'data-gof-reacted',
+            'data-gof-comment',
+            'data-gof-comment-input',
+            'data-gof-avatar',
+            'data-gof-media',
             'data-gof-dialog',
-            'data-gof-floating'
-        ];
-
-        const selector = attributes
-            .map(name => `[${name}]`)
-            .join(',');
-
-        document.querySelectorAll(selector).forEach(el => {
-            for (const name of attributes) {
-                el.removeAttribute(name);
-            }
-        });
+            'data-gof-popup'
+        ]);
     }
 
     // ========================================
@@ -801,7 +1014,11 @@
         return el;
     }
 
-    function header() {
+    function createHeader() {
+        if (document.getElementById('gof-header')) {
+            return;
+        }
+
         const bar = make('header', '', {
             id: 'gof-header'
         });
@@ -866,18 +1083,8 @@
             }),
 
             link('Home', '/'),
-
-            link(
-                'Profile',
-                '/me/',
-                'gof-secondary-link'
-            ),
-
-            link(
-                'Account',
-                '/settings/',
-                'gof-secondary-link'
-            )
+            link('Profile', '/me/', 'gof-secondary-link'),
+            link('Account', '/settings/', 'gof-secondary-link')
         );
 
         bar.append(inner);
@@ -885,7 +1092,7 @@
     }
 
     // ========================================
-    // 6. PROFILE DETECTION
+    // 6. PERSONAL PROFILE
     // ========================================
 
     function getImage(container) {
@@ -893,12 +1100,12 @@
             return '';
         }
 
-        const image = container.querySelector('img');
+        const img = container.querySelector('img');
         const svgImage = container.querySelector('svg image');
 
         return (
-            image?.currentSrc ||
-            image?.src ||
+            img?.currentSrc ||
+            img?.src ||
             svgImage?.getAttribute('href') ||
             svgImage?.getAttribute('xlink:href') ||
             ''
@@ -906,29 +1113,22 @@
     }
 
     function detectProfile() {
-        const sidebar = document.querySelector(
-            config.selectors.sidebar
-        );
-
-        const composer = document.querySelector(
-            config.selectors.composer
-        );
+        const sidebar = document.querySelector(selectors.sidebar);
+        const composer = document.querySelector(selectors.composer);
 
         let name = '';
         let photo = '';
 
-        const composerText = composer?.textContent || '';
-
-        const firstName = composerText.match(
+        const firstName = (composer?.textContent || '').match(
             /what.s on your mind,\s*([^?]+)\?/i
         )?.[1]?.trim() || '';
 
         if (sidebar) {
-            const links = [
+            const candidates = [
                 ...sidebar.querySelectorAll('a[href]')
             ];
 
-            const candidate = links.find(el => {
+            const candidate = candidates.find(el => {
                 const text = el.textContent.trim();
 
                 return (
@@ -951,59 +1151,41 @@
             photo = getImage(composer);
         }
 
-        if (!name && firstName) {
-            name = firstName;
-        }
-
         return {
-            name: name || profile?.name || 'My Profile',
-            photo: photo || profile?.photo || ''
+            name: name || profile.name || firstName || 'My Profile',
+            photo: photo || profile.photo || ''
         };
     }
 
-    function profileShortcut(parent) {
-        const container = make('div', '', {
-            id: 'gof-profile',
-            class: 'gof-profile'
-        });
-
-        parent.append(container);
-        updateProfile();
-    }
-
     function updateProfile() {
-        const container = document.getElementById(
-            'gof-profile'
-        );
+        const container = document.getElementById('gof-profile');
 
         if (!container) {
             return;
         }
 
-        const next = detectProfile();
+        profile = detectProfile();
 
-        const signature = JSON.stringify(next);
+        const signature = JSON.stringify(profile);
 
         if (container.dataset.profile === signature) {
             return;
         }
 
-        profile = next;
-
         container.dataset.profile = signature;
         container.replaceChildren();
 
         if (profile.photo) {
-            const pictureLink = link('', '/me/');
+            const picture = link('', '/me/');
 
-            pictureLink.append(
+            picture.append(
                 make('img', '', {
                     src: profile.photo,
                     alt: ''
                 })
             );
 
-            container.append(pictureLink);
+            container.append(picture);
         }
 
         const info = make('div', '', {
@@ -1011,49 +1193,37 @@
         });
 
         info.append(
-            link(
-                profile.name,
-                '/me/',
-                'gof-profile-name'
-            ),
-
-            link(
-                'View My Profile',
-                '/me/'
-            )
+            link(profile.name, '/me/', 'gof-profile-name'),
+            link('View My Profile', '/me/')
         );
 
         container.append(info);
     }
 
     // ========================================
-    // 7. CLASSIC SIDEBARS AND POKES
+    // 7. SIDEBARS AND POKES
     // ========================================
 
-    function section(parent, title, links) {
+    function section(parent, title, entries) {
         parent.append(
             make('div', title, {
                 class: 'gof-heading'
             })
         );
 
-        for (const [label, url, iconName] of links) {
-            const item = link(
-                '',
-                url,
-                'gof-sidebar-link'
+        for (const [label, url, iconName] of entries) {
+            const item = link('', url, 'gof-sidebar-link');
+
+            const symbol = make('span', '', {
+                class: 'gof-sidebar-icon'
+            });
+
+            symbol.append(icon(iconName));
+
+            item.append(
+                symbol,
+                make('span', label)
             );
-
-            if (iconName) {
-                const symbol = make('span', '', {
-                    class: 'gof-sidebar-icon'
-                });
-
-                symbol.append(icon(iconName));
-                item.append(symbol);
-            }
-
-            item.append(make('span', label));
 
             if (url === '/') {
                 item.classList.add('gof-active-link');
@@ -1063,113 +1233,103 @@
         }
     }
 
-    function rails() {
-        const left = make('aside', '', {
-            id: 'gof-left',
-            'aria-label': 'Classic navigation'
-        });
+    function createSidebars() {
+        if (!document.getElementById('gof-left')) {
+            const left = make('aside', '', {
+                id: 'gof-left',
+                'aria-label': 'Classic navigation'
+            });
 
-        profileShortcut(left);
+            left.append(
+                make('div', '', {
+                    id: 'gof-profile',
+                    class: 'gof-profile'
+                })
+            );
 
-        section(left, 'Favorites', [
-            ['News Feed', '/', 'feed'],
-            ['Messages', '/messages/', 'messages'],
-            ['Events', '/events/', 'event'],
-            ['Friends', '/friends/', 'friends']
-        ]);
+            section(left, 'Favorites', [
+                ['News Feed', '/', 'feed'],
+                ['Messages', '/messages/', 'messages'],
+                ['Events', '/events/', 'event'],
+                ['Friends', '/friends/', 'friends']
+            ]);
 
-        section(left, 'Applications', [
-            ['Photos', '/me/photos/', 'photo'],
-            ['Groups', '/groups/', 'friends'],
-            ['Pokes', '/pokes/', 'poke']
-        ]);
+            section(left, 'Applications', [
+                ['Photos', '/me/photos/', 'photo'],
+                ['Groups', '/groups/', 'friends'],
+                ['Pokes', '/pokes/', 'poke']
+            ]);
 
-        const right = make('aside', '', {
-            id: 'gof-right',
-            'aria-label': 'Classic sidebar'
-        });
+            mount(left);
+        }
 
-        section(right, 'Pokes', [
-            ['View Pokes / Poke Back', '/pokes/', 'poke']
-        ]);
+        if (!document.getElementById('gof-right')) {
+            const right = make('aside', '', {
+                id: 'gof-right',
+                'aria-label': 'Classic sidebar'
+            });
 
-        section(right, 'Events', [
-            ['Upcoming Events', '/events/', 'event']
-        ]);
+            section(right, 'Pokes', [
+                ['View Pokes / Poke Back', '/pokes/', 'poke']
+            ]);
 
-        section(right, 'Requests', [
-            ['Friend Requests', '/friends/requests/', 'friends']
-        ]);
+            section(right, 'Events', [
+                ['Upcoming Events', '/events/', 'event']
+            ]);
 
-        mount(left);
-        mount(right);
+            section(right, 'Requests', [
+                ['Friend Requests', '/friends/requests/', 'friends']
+            ]);
+
+            mount(right);
+        }
 
         updateProfile();
     }
 
     // ========================================
-    // 8. NATIVE COMPOSER INTEGRATION
+    // 8. NATIVE PUBLISHER INTEGRATION
     // ========================================
 
-    function findComposerButton(composer, type) {
-        const buttons = [
-            ...composer.querySelectorAll(
-                'button, [role="button"]'
-            )
-        ].filter(el => {
-            return (
-                !el.closest('[id^="gof-"]') &&
-                !el.hasAttribute('disabled') &&
-                el.getAttribute('aria-disabled') !== 'true'
-            );
-        });
-
-        const label = el => [
+    function buttonLabel(el) {
+        return [
             el.getAttribute('aria-label'),
             el.getAttribute('title'),
             el.textContent
         ].filter(Boolean).join(' ').trim();
+    }
+
+    function findComposerButton(composer, type) {
+        const buttons = [
+            ...composer.querySelectorAll(buttonSelector)
+        ].filter(el => (
+            !isOwned(el) &&
+            !el.hasAttribute('disabled') &&
+            el.getAttribute('aria-disabled') !== 'true'
+        ));
 
         const status = buttons.find(el =>
             /what.s on your mind|create a post|write something/i
-                .test(label(el))
+                .test(buttonLabel(el))
         );
 
         if (type === 'photo') {
             return buttons.find(el =>
-                /photo|image/i.test(label(el))
+                /photo|image/i.test(buttonLabel(el))
+            ) || status;
+        }
+
+        if (type === 'video') {
+            return buttons.find(el =>
+                /video/i.test(buttonLabel(el))
             ) || status;
         }
 
         return status;
     }
 
-    function restoreNativeComposer(composer) {
-        composer.removeAttribute('data-gof-composer');
-        composer.setAttribute('data-gof-composer-fallback', '');
-
-        for (const id of [
-            'gof-publisher',
-            'gof-feed-heading'
-        ]) {
-            const el = document.getElementById(id);
-
-            if (el) {
-                owned.delete(el);
-                el.remove();
-            }
-        }
-
-        composer.scrollIntoView({
-            block: 'center',
-            behavior: 'smooth'
-        });
-    }
-
     function openComposer(type) {
-        const composer = document.querySelector(
-            config.selectors.composer
-        );
+        const composer = document.querySelector(selectors.composer);
 
         if (!composer) {
             return;
@@ -1179,9 +1339,20 @@
 
         if (button) {
             button.click();
-        } else {
-            restoreNativeComposer(composer);
+            return;
         }
+
+        composer.removeAttribute('data-gof-composer');
+
+        mark(composer, 'data-gof-composer-fallback');
+
+        removeOwned('gof-publisher');
+        removeOwned('gof-feed-heading');
+
+        composer.scrollIntoView({
+            block: 'center',
+            behavior: 'smooth'
+        });
     }
 
     function publisherTab(label, type, iconName) {
@@ -1202,52 +1373,28 @@
         return button;
     }
 
-    function publisher(composer) {
-        if (
-            composer.hasAttribute(
-                'data-gof-composer-fallback'
-            )
-        ) {
+    function createPublisher(composer) {
+        if (!composer?.parentElement) {
             return;
         }
 
-        const statusButton = findComposerButton(
-            composer,
-            'status'
-        );
-
-        if (!statusButton) {
+        if (composer.hasAttribute('data-gof-composer-fallback')) {
             return;
         }
 
-        const existing = document.getElementById(
-            'gof-publisher'
-        );
-
-        if (
-            existing &&
-            existing.nextElementSibling === composer
-        ) {
+        if (!findComposerButton(composer, 'status')) {
             return;
         }
 
-        for (const id of [
-            'gof-publisher',
-            'gof-feed-heading'
-        ]) {
-            const el = document.getElementById(id);
+        const existing = document.getElementById('gof-publisher');
 
-            if (el) {
-                owned.delete(el);
-                el.remove();
-            }
-        }
-
-        const parent = composer.parentElement;
-
-        if (!parent) {
+        if (existing?.nextElementSibling === composer) {
+            mark(composer, 'data-gof-composer');
             return;
         }
+
+        removeOwned('gof-publisher');
+        removeOwned('gof-feed-heading');
 
         const heading = make('div', '', {
             id: 'gof-feed-heading'
@@ -1307,108 +1454,679 @@
         footer.append(share);
         container.append(tabs, status, footer);
 
-        mount(heading, parent, composer);
-        mount(container, parent, composer);
+        mount(heading, composer.parentElement, composer);
+        mount(container, composer.parentElement, composer);
 
-        composer.setAttribute('data-gof-composer', '');
+        mark(composer, 'data-gof-composer');
     }
 
     // ========================================
-    // 9. CLASSIC POST STYLING
+    // 9. NATIVE ACTION DETECTION
     // ========================================
 
-    function stylePosts(feed) {
-        const articles = feed.querySelectorAll(
-            config.selectors.article
-        );
+    function getLabel(el) {
+        return (el?.getAttribute('aria-label') || '').trim();
+    }
 
-        for (const article of articles) {
-            const headings = article.querySelectorAll(
+    function isReactionButton(el) {
+        const label = getLabel(el);
+
+        /*
+         * Confirmed native labels:
+         *
+         * React with Like to ...
+         *
+         * A plain "Like" label may belong to
+         * the reaction summary, so it is not
+         * used as a new detection candidate.
+         */
+
+        return (
+            /^React with (Like|Love|Care|Haha|Wow|Sad|Angry)\b/i
+                .test(label) ||
+
+            /^Remove (your )?(Like|Love|Care|Haha|Wow|Sad|Angry|reaction)\b/i
+                .test(label) ||
+
+            /^Unlike\b/i.test(label) ||
+
+            (
+                el.getAttribute('data-gof-action') === 'like' &&
+                /^(Like|Love|Care|Haha|Wow|Sad|Angry)$/i
+                    .test(label)
+            )
+        );
+    }
+
+    function findLikeButton(container) {
+        const buttons = [
+            ...container.querySelectorAll(buttonSelector)
+        ];
+
+        return buttons.find(el =>
+            !isOwned(el) &&
+            isReactionButton(el) &&
+            visible(el)
+        ) || null;
+    }
+
+    function getAuthorName(commentButton) {
+        const label = getLabel(commentButton);
+
+        return label.match(
+            /^Comment on\s+(.+?)\s*['’]s\s+post/i
+        )?.[1]?.trim() || '';
+    }
+
+    function findActionRow(comment, scope) {
+        let el = comment.parentElement;
+
+        for (
+            let level = 0;
+            el && level < 24;
+            level++, el = el.parentElement
+        ) {
+            if (!scope.contains(el)) {
+                break;
+            }
+
+            const comments = el.querySelectorAll(
+                selectors.comment
+            );
+
+            if (comments.length > 1) {
+                break;
+            }
+
+            const like = findLikeButton(el);
+
+            const shares = [
+                ...el.querySelectorAll(selectors.share)
+            ].filter(visible);
+
+            const rect = el.getBoundingClientRect();
+
+            /*
+             * Share is optional.
+             *
+             * Like and Comment are sufficient
+             * to identify the native toolbar.
+             */
+
+            if (
+                comments.length === 1 &&
+                shares.length <= 1 &&
+                like &&
+                rect.width >= 70 &&
+                (
+                    rect.height <= 120 ||
+                    el.hasAttribute('data-gof-actions')
+                )
+            ) {
+                return {
+                    row: el,
+                    like,
+                    comment,
+                    share: shares[0] || null
+                };
+            }
+
+            if (el === scope) {
+                break;
+            }
+        }
+
+        return null;
+    }
+
+    // ========================================
+    // 10. STRUCTURAL POST DETECTION
+    // ========================================
+
+    function findPostContainer(actions, scope) {
+        const authorName = getAuthorName(actions.comment);
+
+        let el = actions.row.parentElement;
+        let fallback = null;
+
+        for (
+            let level = 0;
+            el && level < 26;
+            level++, el = el.parentElement
+        ) {
+            if (!scope.contains(el)) {
+                break;
+            }
+
+            const comments = el.querySelectorAll(
+                selectors.comment
+            );
+
+            if (comments.length > 1) {
+                break;
+            }
+
+            if (el.querySelector(selectors.composer)) {
+                break;
+            }
+
+            const rect = el.getBoundingClientRect();
+
+            const links = [
+                ...el.querySelectorAll(
+                    'a[href], [role="link"]'
+                )
+            ];
+
+            const headings = el.querySelectorAll(
                 'h2, h3, h4, [role="heading"]'
             );
 
-            for (const heading of headings) {
-                const author = heading.querySelector(
-                    'a[href], [role="link"]'
-                );
+            const hasAuthor = authorName && links.some(link =>
+                link.textContent.trim().toLowerCase() ===
+                authorName.toLowerCase()
+            );
 
-                if (author) {
-                    author.setAttribute(
-                        'data-gof-post-author',
-                        ''
-                    );
+            const hasMedia = Boolean(
+                el.querySelector('img, video, svg image')
+            );
+
+            const hasContent =
+                links.length >= 2 ||
+                hasMedia ||
+                el.textContent.trim().length >= 40;
+
+            const valid =
+                comments.length === 1 &&
+                rect.width >= 200 &&
+                rect.height >= 90 &&
+                hasContent;
+
+            if (valid) {
+                if (!fallback && el !== scope) {
+                    fallback = el;
+                }
+
+                /*
+                 * Prefer a container that contains
+                 * both the toolbar and post author.
+                 */
+
+                if (hasAuthor && el !== scope) {
+                    return el;
+                }
+
+                if (
+                    headings.length &&
+                    hasMedia &&
+                    el !== scope
+                ) {
+                    return el;
                 }
             }
 
-            const links = article.querySelectorAll(
+            if (el === scope) {
+                break;
+            }
+        }
+
+        return fallback;
+    }
+
+    function detectPosts(scope) {
+        const results = [];
+        const seen = new Set();
+
+        const comments = scope.querySelectorAll(
+            selectors.comment
+        );
+
+        for (const comment of comments) {
+            if (isOwned(comment) || !visible(comment)) {
+                continue;
+            }
+
+            const dialog = comment.closest(selectors.dialog);
+
+            if (dialog && !dialog.contains(scope)) {
+                continue;
+            }
+
+            const actions = findActionRow(comment, scope);
+
+            if (!actions) {
+                continue;
+            }
+
+            const post = findPostContainer(actions, scope);
+
+            if (!post || seen.has(post)) {
+                continue;
+            }
+
+            seen.add(post);
+
+            results.push({
+                post,
+                actions
+            });
+        }
+
+        return results;
+    }
+
+    // ========================================
+    // 11. CLASSIC ACTION LABELS
+    // ========================================
+
+    function getReactionState(button) {
+        const label = getLabel(button);
+
+        const pressed =
+            button.getAttribute('aria-pressed') === 'true';
+
+        const removed = label.match(
+            /^Remove (?:your )?(Like|Love|Care|Haha|Wow|Sad|Angry)\b/i
+        );
+
+        if (removed) {
+            return {
+                text: removed[1].toLowerCase() === 'like'
+                    ? 'Unlike'
+                    : removed[1],
+
+                reacted: true
+            };
+        }
+
+        if (/^Unlike\b/i.test(label)) {
+            return {
+                text: 'Unlike',
+                reacted: true
+            };
+        }
+
+        if (/^Remove (your )?reaction\b/i.test(label)) {
+            return {
+                text: 'Unlike',
+                reacted: true
+            };
+        }
+
+        return {
+            text: pressed ? 'Unlike' : 'Like',
+            reacted: pressed
+        };
+    }
+
+    function setAction(button, type, text) {
+        if (!button) {
+            return;
+        }
+
+        mark(button, 'data-gof-action', type);
+        mark(button, 'data-gof-action-text', text);
+    }
+
+    function styleActions(actions) {
+        mark(actions.row, 'data-gof-actions');
+
+        const reaction = getReactionState(actions.like);
+
+        setAction(
+            actions.like,
+            'like',
+            reaction.text
+        );
+
+        actions.like.toggleAttribute(
+            'data-gof-reacted',
+            reaction.reacted
+        );
+
+        setAction(
+            actions.comment,
+            'comment',
+            'Comment'
+        );
+
+        if (actions.share) {
+            setAction(
+                actions.share,
+                'share',
+                'Share'
+            );
+        }
+
+        /*
+         * Do not replace native buttons.
+         * Do not modify their aria-labels.
+         * Do not attach synthetic click handlers.
+         *
+         * The reaction summary remains untouched.
+         */
+    }
+
+    // ========================================
+    // 12. AUTHORS AND TIMESTAMPS
+    // ========================================
+
+    function isTimestamp(text) {
+        return (
+            /^\d+\s*(s|m|h|d|w)$/i.test(text) ||
+
+            /^\d+\s*(seconds?|minutes?|hours?|days?|weeks?)(\s+ago)?$/i
+                .test(text) ||
+
+            /^(yesterday|just now|today)$/i.test(text) ||
+
+            /^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+/i
+                .test(text) ||
+
+            /^(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d+/i
+                .test(text)
+        );
+    }
+
+    function styleAuthors(post, actions) {
+        const authorName = getAuthorName(actions.comment);
+
+        const links = post.querySelectorAll(
+            'a[href], [role="link"]'
+        );
+
+        for (const el of links) {
+            const text = el.textContent.trim();
+
+            if (!text || text.length > 120) {
+                continue;
+            }
+
+            if (isTimestamp(text)) {
+                el.removeAttribute('data-gof-post-author');
+                mark(el, 'data-gof-timestamp');
+                continue;
+            }
+
+            if (
+                authorName &&
+                text.toLowerCase() === authorName.toLowerCase()
+            ) {
+                el.removeAttribute('data-gof-timestamp');
+                mark(el, 'data-gof-post-author');
+            }
+        }
+
+        const headings = post.querySelectorAll(
+            'h2, h3, h4, [role="heading"]'
+        );
+
+        for (const heading of headings) {
+            const author = heading.querySelector(
                 'a[href], [role="link"]'
             );
 
-            for (const el of links) {
-                const text = el.textContent.trim();
+            if (
+                author &&
+                !author.hasAttribute('data-gof-timestamp')
+            ) {
+                mark(author, 'data-gof-post-author');
+            }
+        }
 
-                const timestamp =
-                    /^\d+\s*(s|m|h|d|w)$/i.test(text) ||
-                    /^\d+\s*(minutes?|hours?|days?)\s+ago$/i
-                        .test(text) ||
-                    /^(yesterday|just now)$/i.test(text) ||
-                    /^(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d+/i
-                        .test(text);
+        /*
+         * Some timestamps are spans rather
+         * than conventional hyperlinks.
+         */
 
-                if (timestamp) {
-                    el.setAttribute(
-                        'data-gof-timestamp',
-                        ''
-                    );
+        const spans = post.querySelectorAll('span');
+
+        for (const span of spans) {
+            if (span.children.length) {
+                continue;
+            }
+
+            const text = span.textContent.trim();
+
+            if (
+                text &&
+                text.length <= 60 &&
+                isTimestamp(text)
+            ) {
+                const timeLink = span.closest(
+                    'a[href], [role="link"]'
+                );
+
+                if (timeLink && post.contains(timeLink)) {
+                    mark(timeLink, 'data-gof-timestamp');
+                } else {
+                    mark(span, 'data-gof-timestamp');
                 }
             }
         }
     }
 
     // ========================================
-    // 10. DIALOG MANAGEMENT
+    // 13. AVATARS AND MEDIA
+    // ========================================
+
+    function styleMedia(post) {
+        const avatars = post.querySelectorAll(
+            'svg:has(image), img'
+        );
+
+        for (const el of avatars) {
+            const rect = el.getBoundingClientRect();
+
+            const smallSquare =
+                rect.width >= 20 &&
+                rect.width <= 65 &&
+                Math.abs(rect.width - rect.height) <= 5;
+
+            if (smallSquare) {
+                mark(el, 'data-gof-avatar');
+            }
+        }
+
+        const media = post.querySelectorAll(
+            'img, video'
+        );
+
+        for (const el of media) {
+            const rect = el.getBoundingClientRect();
+
+            if (rect.width < 100 || rect.height < 80) {
+                continue;
+            }
+
+            mark(el, 'data-gof-media');
+
+            const parent = el.parentElement;
+
+            if (!parent || parent === post) {
+                continue;
+            }
+
+            const parentRect = parent.getBoundingClientRect();
+
+            if (
+                Math.abs(parentRect.width - rect.width) <= 4 &&
+                Math.abs(parentRect.height - rect.height) <= 4
+            ) {
+                mark(parent, 'data-gof-media');
+            }
+        }
+    }
+
+    // ========================================
+    // 14. CLASSIC COMMENTS
+    // ========================================
+
+    function styleComments(scope) {
+        const comments = scope.querySelectorAll(
+            '[role="article"][aria-label^="Comment" i], ' +
+            '[role="group"][aria-label^="Comment by" i]'
+        );
+
+        for (const comment of comments) {
+            if (comment.textContent.trim()) {
+                mark(comment, 'data-gof-comment');
+                styleMedia(comment);
+            }
+        }
+
+        const inputs = scope.querySelectorAll(
+            '[contenteditable="true"]'
+        );
+
+        for (const input of inputs) {
+            const label = [
+                input.getAttribute('aria-label'),
+                input.getAttribute('aria-placeholder'),
+                input.getAttribute('data-placeholder')
+            ].filter(Boolean).join(' ');
+
+            if (/comment|reply/i.test(label)) {
+                mark(input, 'data-gof-comment-input');
+            }
+        }
+    }
+
+    // ========================================
+    // 15. APPLY POST STYLING
+    // ========================================
+
+    function stylePosts(scope) {
+        if (!scope || !scope.isConnected) {
+            return;
+        }
+
+        const detected = detectPosts(scope);
+
+        for (const { post, actions } of detected) {
+            mark(post, 'data-gof-post');
+
+            styleActions(actions);
+            styleAuthors(post, actions);
+            styleMedia(post);
+            styleComments(post);
+        }
+
+        /*
+         * Remove action styling if Facebook
+         * reuses an existing button for a
+         * different purpose.
+         */
+
+        const markedButtons = scope.querySelectorAll(
+            '[data-gof-action]'
+        );
+
+        for (const button of markedButtons) {
+            const type = button.getAttribute('data-gof-action');
+            const label = getLabel(button);
+
+            const valid =
+                (
+                    type === 'like' &&
+                    isReactionButton(button)
+                ) ||
+
+                (
+                    type === 'comment' &&
+                    /^Comment on /i.test(label)
+                ) ||
+
+                (
+                    type === 'share' &&
+                    /^Share /i.test(label)
+                );
+
+            if (!valid) {
+                button.removeAttribute('data-gof-action');
+                button.removeAttribute('data-gof-action-text');
+                button.removeAttribute('data-gof-reacted');
+            }
+        }
+    }
+
+    // ========================================
+    // 16. PERSISTENT DIALOG MANAGEMENT
     // ========================================
 
     function updateDialogs() {
         const dialogs = [
-            ...document.querySelectorAll(
-                config.selectors.dialog
-            )
-        ].filter(isVisible);
+            ...document.querySelectorAll(selectors.dialog)
+        ].filter(el => visible(el) && !isOwned(el));
+
+        const modals = dialogs.filter(el =>
+            el.getAttribute('aria-modal') === 'true'
+        );
 
         root.toggleAttribute(
             'data-gof-modal',
-            dialogs.length > 0
+            modals.length > 0
         );
 
+        document.querySelectorAll(
+            '[data-gof-dialog], [data-gof-popup]'
+        ).forEach(el => {
+            if (!dialogs.includes(el)) {
+                el.removeAttribute('data-gof-dialog');
+                el.removeAttribute('data-gof-popup');
+            }
+        });
+
         for (const dialog of dialogs) {
-            const text = dialog.textContent || '';
+            const text = dialog.textContent.trim();
 
-            const isPostDialog =
-                /create post|create a post|add to your post/i
-                    .test(text);
+            const isModal =
+                dialog.getAttribute('aria-modal') === 'true';
 
-            if (isPostDialog) {
-                dialog.setAttribute(
-                    'data-gof-dialog',
-                    ''
-                );
+            const containsModal = Boolean(
+                dialog.querySelector('[aria-modal="true"]')
+            );
+
+            const isShare =
+                !isModal &&
+                !containsModal &&
+                /Share to Feed/i.test(text);
+
+            if (isShare) {
+                mark(dialog, 'data-gof-popup', 'share');
+                dialog.removeAttribute('data-gof-dialog');
+                continue;
+            }
+
+            dialog.removeAttribute('data-gof-popup');
+
+            if (isModal) {
+                mark(dialog, 'data-gof-dialog');
+
+                styleComments(dialog);
+                stylePosts(dialog);
+            } else {
+                dialog.removeAttribute('data-gof-dialog');
             }
         }
+
+        return modals;
     }
 
     // ========================================
-    // 11. NATIVE ELEMENT DETECTION
+    // 17. NATIVE SIDEBARS
     // ========================================
 
     function hideNativeRails(main, feed, banner) {
         const candidates = document.querySelectorAll(
-            config.selectors.sidebar +
-            ', [role="complementary"]'
+            selectors.sidebar + ', [role="complementary"]'
         );
 
         for (const el of candidates) {
-            if (el.closest('[id^="gof-"]')) {
+            if (
+                isOwned(el) ||
+                el.closest(selectors.dialog)
+            ) {
                 continue;
             }
 
@@ -1423,17 +2141,11 @@
                 continue;
             }
 
-            if (el.closest(config.selectors.dialog)) {
-                continue;
-            }
-
             const rect = el.getBoundingClientRect();
 
-            const isShortcutSidebar = el.matches(
-                config.selectors.sidebar
-            );
+            const shortcut = el.matches(selectors.sidebar);
 
-            const isSideRail =
+            const sideRail =
                 rect.width >= 150 &&
                 rect.width <= 450 &&
                 rect.height >= 100 &&
@@ -1442,155 +2154,96 @@
                     rect.left >= window.innerWidth / 2
                 );
 
-            if (isShortcutSidebar || isSideRail) {
-                el.setAttribute(
-                    'data-gof-native-rail',
-                    ''
-                );
-            }
-        }
-    }
-
-    function hideFloatingComposer() {
-        const buttons = document.querySelectorAll(
-            'button[aria-label], [role="button"][aria-label]'
-        );
-
-        for (const button of buttons) {
-            if (
-                button.closest('[id^="gof-"]') ||
-                button.closest(config.selectors.dialog) ||
-                button.closest(config.selectors.composer)
-            ) {
-                continue;
-            }
-
-            const label = button.getAttribute(
-                'aria-label'
-            ) || '';
-
-            if (
-                !/^(create post|create a post|new post|write post)$/i
-                    .test(label.trim())
-            ) {
-                continue;
-            }
-
-            const rect = button.getBoundingClientRect();
-
-            const bottomRight =
-                rect.width >= 30 &&
-                rect.width <= 80 &&
-                rect.height >= 30 &&
-                rect.height <= 80 &&
-                rect.right >= window.innerWidth - 100 &&
-                rect.bottom >= window.innerHeight - 100;
-
-            if (bottomRight) {
-                button.setAttribute(
-                    'data-gof-floating',
-                    ''
-                );
+            if (shortcut || sideRail) {
+                mark(el, 'data-gof-native-rail');
             }
         }
     }
 
     // ========================================
-    // 12. MODERN VIEW FALLBACK
+    // 18. HOMEPAGE LAYOUT
     // ========================================
 
-    function modernToggle() {
-        const button = make('button', 'Modern view', {
-            id: 'gof-modern-toggle',
-            type: 'button',
-            title: 'Switch to modern Facebook'
-        });
+    function applyHomepage() {
+        const main = document.querySelector(selectors.main);
+        const banner = document.querySelector(selectors.banner);
 
-        button.addEventListener('click', () => {
-            enabled = false;
-            clear();
-        });
+        if (!main || !banner) {
+            return;
+        }
 
-        mount(button);
+        const feed =
+            main.querySelector(selectors.feed) ||
+            document.querySelector(selectors.feed) ||
+            main;
+
+        const composer = main.querySelector(selectors.composer);
+
+        const hasContent =
+            composer ||
+            main.querySelector(selectors.comment) ||
+            main.querySelector('[role="article"]');
+
+        if (!hasContent) {
+            return;
+        }
+
+        profile = detectProfile();
+
+        createHeader();
+        createSidebars();
+
+        mark(root, 'data-gof-home');
+        mark(feed, 'data-gof-feed');
+        mark(banner, 'data-gof-banner');
+
+        hideNativeRails(main, feed, banner);
+
+        if (composer) {
+            createPublisher(composer);
+        }
+
+        stylePosts(main);
     }
 
     // ========================================
-    // 13. APPLY CLASSIC INTERFACE
+    // 19. GLOBAL THEME ENGINE
     // ========================================
 
     function apply() {
-        const isHomepage = [
-            '/',
-            '/home.php'
-        ].includes(location.pathname);
-
-        if (!enabled || !isHomepage) {
-            if (owned.size) {
-                clear();
-            }
-
+        if (!enabled) {
             return;
         }
 
-        const main = document.querySelector(
-            config.selectors.main
-        );
+        mark(root, 'data-gof-active');
 
-        const feed =
-            main?.querySelector(config.selectors.feed) ||
-            document.querySelector(config.selectors.feed) ||
-            (
-                main?.querySelector(config.selectors.article)
-                    ? main
-                    : null
-            );
+        const dialogs = updateDialogs();
 
-        const banner = document.querySelector(
-            config.selectors.banner
-        );
+        if (isHomepage()) {
+            applyHomepage();
+        } else {
+            /*
+             * Facebook may change the URL while
+             * displaying comments over the homepage.
+             *
+             * Preserve the classic theme and
+             * existing layout during the dialog.
+             */
 
-        if (
-            !main ||
-            !feed ||
-            !banner ||
-            !feed.querySelector(config.selectors.article)
-        ) {
-            if (owned.size) {
-                clear();
+            if (
+                dialogs.length === 0 &&
+                root.hasAttribute('data-gof-home')
+            ) {
+                clearHomepage();
             }
 
-            return;
+            const main = document.querySelector(selectors.main);
+
+            if (main) {
+                stylePosts(main);
+                styleComments(main);
+            }
         }
-
-        if (!document.getElementById('gof-header')) {
-            clear();
-
-            profile = detectProfile();
-
-            header();
-            rails();
-            modernToggle();
-        }
-
-        root.setAttribute('data-gof-home', '');
-
-        feed.setAttribute('data-gof-feed', '');
-        banner.setAttribute('data-gof-banner', '');
-
-        updateProfile();
-        hideNativeRails(main, feed, banner);
-        updateDialogs();
-
-        const composer = main.querySelector(
-            config.selectors.composer
-        );
-
-        if (composer) {
-            publisher(composer);
-        }
-
-        stylePosts(feed);
-        hideFloatingComposer();
 
         for (const el of owned) {
             if (!el.isConnected) {
@@ -1600,85 +2253,150 @@
     }
 
     // ========================================
-    // 14. DYNAMIC PAGE MANAGEMENT
+    // 20. DYNAMIC PAGE MANAGEMENT
     // ========================================
 
-    function schedule() {
-        if (timer) {
+    function schedule(delay = 200) {
+        if (!enabled || timer !== null) {
             return;
         }
 
         timer = setTimeout(() => {
             timer = null;
-            apply();
-        }, config.updateDelay);
+
+            try {
+                apply();
+            } catch (error) {
+                console.warn(
+                    '[Good Old Facebook] Update failed:',
+                    error
+                );
+            }
+        }, delay);
     }
 
     const style = make('style', css, {
         id: 'gof-style'
     });
 
+    document.getElementById('gof-style')?.remove();
     document.head.append(style);
 
-    const observer = new MutationObserver(schedule);
+    const observer = new MutationObserver(records => {
+        if (!enabled) {
+            return;
+        }
+
+        const relevant = records.some(record => {
+            const target = record.target.nodeType === 1
+                ? record.target
+                : record.target.parentElement;
+
+            return !isOwned(target);
+        });
+
+        if (relevant) {
+            schedule();
+        }
+    });
 
     observer.observe(document.body, {
         childList: true,
-        subtree: true
+        subtree: true,
+        characterData: true,
+        attributes: true,
+
+        attributeFilter: [
+            'aria-label',
+            'aria-pressed',
+            'aria-expanded',
+            'aria-hidden',
+            'aria-modal',
+            'role'
+        ]
     });
 
-    let last = location.href;
+    /* Navigation recovery */
 
     setInterval(() => {
-        if (last !== location.href) {
-            last = location.href;
+        if (!enabled) {
+            return;
+        }
 
-            clear();
+        if (lastURL !== location.href) {
+            lastURL = location.href;
+            schedule(50);
+        }
+    }, 350);
+
+    /* Recovery for dynamically loaded posts */
+
+    setInterval(() => {
+        if (enabled && !document.hidden) {
             schedule();
         }
+    }, 1500);
 
-        if (enabled && root.hasAttribute('data-gof-home')) {
-            updateDialogs();
+    window.addEventListener('popstate', () => {
+        schedule(50);
+    });
+
+    window.addEventListener('resize', () => {
+        schedule();
+    });
+
+    window.addEventListener('scroll', () => {
+        schedule();
+    }, {
+        passive: true
+    });
+
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) {
+            schedule(50);
         }
-    }, config.navigationInterval);
-
-    window.addEventListener('popstate', schedule);
-    window.addEventListener('resize', schedule);
+    });
 
     // ========================================
-    // 15. CLASSIC / MODERN VIEW TOGGLE
+    // 21. HIDDEN MODERN VIEW FALLBACK
     // ========================================
 
-    window.addEventListener('keydown', e => {
+    window.addEventListener('keydown', event => {
         if (
-            e.altKey &&
-            e.shiftKey &&
-            e.code === 'KeyF'
+            event.altKey &&
+            event.shiftKey &&
+            event.code === 'KeyF'
         ) {
-            e.preventDefault();
+            event.preventDefault();
 
             enabled = !enabled;
 
             if (enabled) {
-                document.querySelectorAll(
-                    '[data-gof-composer-fallback]'
-                ).forEach(el => {
-                    el.removeAttribute(
-                        'data-gof-composer-fallback'
-                    );
-                });
-
-                apply();
+                schedule(0);
             } else {
-                clear();
+                if (timer !== null) {
+                    clearTimeout(timer);
+                    timer = null;
+                }
+
+                clearAll();
             }
+
+            console.info(
+                '[Good Old Facebook] ' +
+                (enabled ? 'Classic view' : 'Modern view')
+            );
         }
     });
 
     // ========================================
-    // 16. INITIALISATION
+    // 22. INITIALISATION
     // ========================================
 
-    apply();
+    schedule(0);
+
+    console.info(
+        '[Good Old Facebook] v0.4.0 loaded'
+    );
 
 })();
