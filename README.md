@@ -1,6 +1,6 @@
 # classic-facebook
 
-![Classic Facebook (2010) inspiration](assets/classic-facebook-2010.jpg)
+![Classic Facebook (2010) inspiration](assets/classic-facebook-redacted.png)
 
 A single-file userscript (`classic-facebook.user.js`) for `https://www.facebook.com/*` that restores a 2010-era Facebook look, recreates classic homepage and profile layouts, and adds quick access to Pokes while preserving native Facebook functionality without adding external dependencies.
 
